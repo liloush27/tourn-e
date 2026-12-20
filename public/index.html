@@ -37,6 +37,19 @@ button:disabled{opacity:.5;cursor:default}
 .gain{color:var(--teal);font-weight:800;margin-left:8px}
 .good{color:var(--teal);font-weight:800}
 .bad{color:var(--pink);font-weight:800}
+.streak{color:#c47f00;font-weight:800;margin-left:8px}
+#ordlist{margin-bottom:12px}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{padding:8px 12px;background:#fff;box-shadow:2px 2px 0 var(--ink);font-size:.95rem;opacity:.6}
+.chip.on{background:var(--yellow);opacity:1}
+.chip small{font-weight:400;color:var(--muted);margin-left:2px}
+.ord{display:flex;align-items:center;gap:8px;padding:8px 0;border-bottom:1px dashed #c5cbe3}
+.ord:last-child{border:0}
+.ord .n{font-weight:800;min-width:1.6em;color:var(--muted)}
+.ord .lab{flex:1;font-weight:600;line-height:1.3}
+.ord button{padding:8px 12px;min-width:44px;min-height:44px;box-shadow:2px 2px 0 var(--ink)}
+.ordhint{background:var(--yellow);border:2px solid var(--ink);border-radius:10px;padding:8px 12px;font-weight:800;margin-bottom:10px}
+.ordend{font-size:.85rem;font-weight:600;color:var(--muted);text-align:center;padding:4px 0}
 .code{font-size:3rem;font-weight:800;letter-spacing:.18em;text-align:center;margin:4px 0 12px}
 .ok{color:var(--teal);font-weight:600}
 .meta{display:flex;justify-content:space-between;color:var(--muted);font-weight:600;margin-bottom:8px}
@@ -53,9 +66,26 @@ button:disabled{opacity:.5;cursor:default}
 const socket = io();
 const app = document.getElementById("app");
 const $ = (id) => document.getElementById(id);
-let S = null, me = null, sent = null, qIdx = 0, timerId = null, nbRounds = 10;
+const store = {
+  get: (k) => { try { return localStorage.getItem(k); } catch (e) { return null; } },
+  set: (k, v) => { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch (e) {} },
+};
+let pid = store.get("quiz.pid");
+if (!pid) {
+  pid = (window.crypto && crypto.randomUUID) ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2);
+  store.set("quiz.pid", pid);
+}
+const quit = () => { store.set("quiz.code", null); location.reload(); };
+let S = null, me = pid, sent = null, qIdx = 0, timerId = null, nbRounds = 10, myOrder = null;
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-socket.on("connect", () => { me = socket.id; });
+// À chaque (re)connexion, on retrouve sa place dans le salon si on en avait une.
+socket.on("connect", () => {
+  const code = store.get("quiz.code"), name = store.get("quiz.name");
+  if (!code || !name) return;
+  socket.emit("join", { name, code, pid }, (r) => {
+    if (r && !r.ok) { store.set("quiz.code", null); S = null; home("Impossible de retrouver ta partie. Crée ou rejoins un salon."); }
+  });
+});
 
 /* ---------- Accueil ---------- */
 function home(err = "") {
@@ -74,11 +104,17 @@ function home(err = "") {
     </div>
     <div class="err" id="err">${esc(err)}</div>`;
   const nm = () => $("name").value.trim();
+  $("name").value = store.get("quiz.name") || "";
   const fail = (m) => ($("err").textContent = m);
-  $("create").onclick = () => nm() ? socket.emit("create", { name: nm() }) : fail("Entre ton prénom d'abord.");
+  $("create").onclick = () => {
+    if (!nm()) return fail("Entre ton prénom d'abord.");
+    store.set("quiz.name", nm());
+    socket.emit("create", { name: nm(), pid });
+  };
   $("join").onclick = () => {
     if (!nm()) return fail("Entre ton prénom d'abord.");
-    socket.emit("join", { name: nm(), code: $("code").value }, (r) => r && !r.ok && fail(r.error));
+    store.set("quiz.name", nm());
+    socket.emit("join", { name: nm(), code: $("code").value, pid }, (r) => r && !r.ok && fail(r.error));
   };
 }
 
@@ -86,9 +122,13 @@ const topBoard = (list, source) => `<h2 style="margin-top:6px">Le classement</h2
   list.map((t, i) => `<div class="row"><span>${i + 1}. ${esc(t.name)}</span><b>${t.pts} pts</b></div>`).join("") +
   (source ? `<p style="margin:10px 0 0;font-size:.85rem">Source : ${esc(source)}</p>` : "");
 
-const board = (list, detail) => [...list].sort((a, b) => b.score - a.score).map((p) => `
-  <div class="row"><span>${esc(p.name)}${p.id === me ? " (toi)" : ""}${detail && p.gain ? `<span class="gain">+${p.gain}</span>` : ""}
-  ${detail ? `<small class="${p.ok ? "good" : "bad"}">${p.ans ? (p.ok ? "✓ " : "✗ ") + esc(p.ans) + (p.rank ? ` (n°${p.rank})` : "") : "Pas de réponse"}</small>` : ""}</span><b>${p.score}</b></div>`).join("");
+const orderBoard = (list) => `<h2 style="margin-top:6px">Le bon ordre</h2><p style="margin:0 0 6px;font-size:.85rem">Du plus ancien au plus récent</p>` +
+  list.map((t, i) => `<div class="row"><span>${i + 1}. ${esc(t.name)}</span><b>${esc(t.detail || "")}</b></div>`).join("");
+
+const board = (list, detail, final) => [...list].sort((a, b) => b.score - a.score).map((p) => `
+  <div class="row"><span>${esc(p.name)}${p.id === me ? " (toi)" : ""}${p.connected === false ? " (hors ligne)" : ""}${detail && p.streak >= 2 ? `<span class="streak">🔥${p.streak}</span>` : ""}${detail && p.gain ? `<span class="gain">+${p.gain}</span>` : ""}
+  ${detail ? `<small class="${p.ok ? "good" : "bad"}">${p.ans ? (p.ok ? "✓ " : "✗ ") + esc(p.ans) + (p.rank ? ` (n°${p.rank})` : "") + (p.bonus ? ` · série +${p.bonus}` : "") + (p.note ? " · " + esc(p.note) : "") : "Pas de réponse"}</small>` : ""}
+  ${final && p.best >= 2 ? `<small>🔥 Meilleure série : ${p.best}</small>` : ""}</span><b>${p.score}</b></div>`).join("");
 
 /* ---------- YouTube ---------- */
 function ytUrl(q, autoplay) {
@@ -98,23 +138,55 @@ function ytUrl(q, autoplay) {
   return `https://www.youtube-nocookie.com/embed/${encodeURIComponent(q.yt)}?${p}`;
 }
 
+/* ---------- Remets dans l'ordre ---------- */
+function drawOrder(locked) {
+  const el = $("ordlist");
+  if (!el || !myOrder) return;
+  const label = Object.fromEntries(S.q.items.map((it) => [it.id, it.label]));
+  el.innerHTML = `<div class="ordend">▲ Le plus ancien</div>` + myOrder.map((id, i) => `
+    <div class="ord"><span class="n">${i + 1}</span><span class="lab">${esc(label[id])}</span>${locked ? "" : `
+      <button type="button" class="alt mv" data-i="${i}" data-d="-1" aria-label="Monter" ${i === 0 ? "disabled" : ""}>▲</button>
+      <button type="button" class="alt mv" data-i="${i}" data-d="1" aria-label="Descendre" ${i === myOrder.length - 1 ? "disabled" : ""}>▼</button>`}</div>`).join("") + `<div class="ordend">▼ Le plus récent</div>`;
+  el.querySelectorAll(".mv").forEach((b) => b.onclick = () => {
+    const i = +b.dataset.i, j = i + +b.dataset.d;
+    [myOrder[i], myOrder[j]] = [myOrder[j], myOrder[i]];
+    drawOrder(false);
+  });
+}
+
 /* ---------- Affichage ---------- */
 function render() {
   clearInterval(timerId);
   const isHost = S.hostId === me;
 
   if (S.state === "lobby") {
+    const isOn = (n) => !S.sel || S.sel.includes(n);
+    const catsCard = isHost
+      ? `<div class="card"><h2>Catégories</h2>
+          <div class="chips">${S.cats.map((c) => `<button type="button" class="chip ${isOn(c.name) ? "on" : ""}" data-cat="${esc(c.name)}" aria-pressed="${isOn(c.name)}">${isOn(c.name) ? "✓ " : ""}${esc(c.name)} <small>${c.count}</small></button>`).join("")}</div>
+          <div style="display:flex;gap:8px;margin-top:12px"><button type="button" class="alt" id="allcats">Tout</button><button type="button" class="alt" id="nocats">Aucune</button></div></div>`
+      : `<div class="card"><h2>Catégories</h2><p style="margin:0">${S.sel ? (S.sel.map(esc).join(", ") || "Aucune") : "Toutes"}</p></div>`;
     app.innerHTML = `
       <h1>Salon</h1>
       <div class="card"><p>Donne ce code à tes collègues :</p><div class="code">${S.code}</div>
-      ${S.players.map((p) => `<div class="row"><span>${esc(p.name)}${p.id === S.hostId ? " (hôte)" : ""}</span></div>`).join("")}</div>
+      ${S.players.map((p) => `<div class="row"><span>${esc(p.name)}${p.id === S.hostId ? " (hôte)" : ""}${p.connected === false ? " (hors ligne)" : ""}</span></div>`).join("")}</div>
+      ${catsCard}
       ${isHost ? `<div class="card"><h2>Nombre de questions</h2>
         <input id="nb" type="number" inputmode="numeric" min="1" max="${S.max}" value="${Math.min(nbRounds, S.max)}">
         <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px">${[5, 10, 15, 20, 30, 50].filter((n) => n <= S.max).map((n) => `<button class="alt" data-n="${n}">${n}</button>`).join("")}</div>
-        <p style="margin:0">${S.max} questions disponibles.</p></div>
-        <button class="wide" id="start">Lancer la partie</button>` : `<p>En attente de l'hôte…</p>`}`;
+        <p style="margin:0">${S.max ? S.max + " questions disponibles." : "Choisis au moins une catégorie."}</p></div>
+        <button class="wide" id="start" ${S.max ? "" : "disabled"}>Lancer la partie</button>` : `<p>En attente de l'hôte…</p>`}
+      <button class="alt wide" id="quit" style="margin-top:12px">Quitter le salon</button>`;
+    $("quit").onclick = quit;
     if (isHost) {
       const nb = $("nb");
+      document.querySelectorAll("[data-cat]").forEach((b) => b.onclick = () => {
+        const cur = new Set(S.sel || S.cats.map((c) => c.name));
+        cur.has(b.dataset.cat) ? cur.delete(b.dataset.cat) : cur.add(b.dataset.cat);
+        socket.emit("cats", { sel: [...cur] });
+      });
+      $("allcats").onclick = () => socket.emit("cats", { sel: null });
+      $("nocats").onclick = () => socket.emit("cats", { sel: [] });
       nb.oninput = () => { nbRounds = Math.max(1, parseInt(nb.value) || 1); };
       document.querySelectorAll("[data-n]").forEach((b) => b.onclick = () => { nb.value = b.dataset.n; nbRounds = +b.dataset.n; });
       $("start").onclick = () => socket.emit("start", { rounds: Math.max(1, parseInt(nb.value) || nbRounds) });
@@ -123,20 +195,28 @@ function render() {
   }
 
   if (S.state === "end") {
-    app.innerHTML = `<h1>Classement final</h1><div class="card">${board(S.players)}</div>
-      ${isHost ? `<button class="wide" id="again">Rejouer</button>` : ""}`;
+    app.innerHTML = `<h1>Classement final</h1><div class="card">${board(S.players, false, true)}</div>
+      ${isHost ? `<button class="wide" id="again">Rejouer</button>` : ""}
+      <button class="alt wide" id="quit" style="margin-top:12px">Quitter</button>`;
+    $("quit").onclick = quit;
     if (isHost) $("again").onclick = () => socket.emit("again");
     return;
   }
 
   const q = S.q, revealing = S.state === "reveal";
-  if (S.state === "question" && qIdx !== S.idx) { sent = null; qIdx = S.idx; }
+  if (S.state === "question" && qIdx !== S.idx) { sent = null; qIdx = S.idx; myOrder = null; }
   const alreadyAnswered = (S.players.find((p) => p.id === me) || {}).answered;
   if (alreadyAnswered && sent === null) sent = "";
   const onlyEmoji = !/[a-zA-ZÀ-ÿ0-9]/.test(q.q);
+  const myStreak = (S.players.find((p) => p.id === me) || {}).streak || 0;
 
+  if (q.items && !myOrder) myOrder = q.items.map((it) => it.id);
   let input = "";
-  if (!revealing) {
+  if (!revealing && q.items) {
+    input = `<div class="ordhint">Range du plus ANCIEN (en haut) au plus RÉCENT (en bas)</div><div id="ordlist"></div>` + (sent !== null
+      ? `<p class="ok" id="sentmsg">Ordre envoyé. On attend les autres…</p>`
+      : `<button class="wide" id="sendord">Valider mon ordre</button>`);
+  } else if (!revealing) {
     input = sent !== null
       ? `<p class="ok" id="sentmsg">Réponse envoyée${sent ? " : " + esc(sent) : ""}. On attend les autres…</p>`
       : `<form id="form" autocomplete="off">
@@ -153,18 +233,28 @@ function render() {
   }
 
   app.innerHTML = `
-    <div class="meta"><span>Question ${S.idx}/${S.total}</span><span id="cnt"></span></div>
+    <div class="meta"><span>Question ${S.idx}/${S.total}${myStreak >= 2 ? ` · 🔥 série de ${myStreak}` : ""}</span><span id="cnt"></span></div>
     ${!revealing ? `<div class="bar"><i id="bar"></i></div>` : ""}
     <div class="card"><span class="cat">${esc(q.cat)}</span>
       ${q.img ? `<img class="qimg" src="${esc(q.img)}" alt="">` : ""}
       <p class="q ${onlyEmoji ? "big" : ""}">${esc(q.q)}</p>
       ${q.top && !revealing ? `<p>Une seule réponse : plus elle est citée, plus tu gagnes de points.</p>` : ""}${input}
-      ${revealing ? (S.reveal.top ? topBoard(S.reveal.top, S.reveal.source) : `<p class="ok">Bonne réponse : ${esc(S.reveal.answer)}</p>`) : ""}</div>
+      ${revealing ? (S.reveal.order ? orderBoard(S.reveal.order) : S.reveal.top ? topBoard(S.reveal.top, S.reveal.source) : `<p class="ok">Bonne réponse : ${esc(S.reveal.answer)}</p>`) : ""}</div>
     ${media}
     ${revealing ? `<div class="card"><h2>Scores</h2>${board(S.players, true)}</div>
-      ${isHost ? `<button class="wide" id="next">${S.idx === S.total ? "Voir le classement" : "Question suivante"}</button>` : `<p>L'hôte lance la suite…</p>`}` : ""}`;
+      ${isHost ? `<button class="wide" id="next">${S.idx === S.total ? "Voir le classement" : "Question suivante"}</button>` : `<p>L'hôte lance la suite…</p>`}` : ""}
+    ${isHost ? `<button class="alt" id="stop" style="margin-top:12px">Arrêter la partie</button>` : ""}`;
 
   updateCount();
+  if (q.items && !revealing) {
+    drawOrder(sent !== null);
+    if ($("sendord")) $("sendord").onclick = () => {
+      sent = "";
+      socket.emit("answer", { value: myOrder });
+      $("sendord").outerHTML = `<p class="ok" id="sentmsg">Ordre envoyé. On attend les autres…</p>`;
+      drawOrder(true);
+    };
+  }
   if ($("form")) {
     $("form").onsubmit = (e) => {
       e.preventDefault();
@@ -177,6 +267,7 @@ function render() {
     $("txt").focus();
   }
   if ($("next")) $("next").onclick = () => socket.emit("next");
+  if ($("stop")) $("stop").onclick = () => { if (confirm("Arrêter la partie et afficher le classement ?")) socket.emit("stop"); };
   if ($("play")) {
     const startAudio = () => {
       $("ytbox").innerHTML = "";
@@ -199,6 +290,7 @@ function updateCount() {
 
 socket.on("state", (s) => {
   const prev = S; S = s;
+  if (s.players.some((p) => p.id === pid)) store.set("quiz.code", s.code);
   // Même question en cours : on ne touche pas à la zone de saisie, on met juste le compteur à jour.
   if (prev && prev.state === "question" && s.state === "question" && prev.idx === s.idx && $("cnt")) return updateCount();
   render();
