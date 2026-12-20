@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Quiz entre collègues</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,600;12..96,800&display=swap" rel="stylesheet">
+<style>
+:root{--ink:#14193a;--bg:#e9eefb;--card:#fff;--pink:#e5307a;--yellow:#ffc93c;--teal:#0f9d8a;--blue:#3d5afe;--muted:#5b6285}
+*{box-sizing:border-box}
+body{margin:0;font-family:"Bricolage Grotesque",system-ui,sans-serif;background:var(--bg);color:var(--ink);min-height:100vh}
+main{max-width:640px;margin:0 auto;padding:20px 16px 48px}
+h1{font-size:2.6rem;line-height:1;margin:24px 0 8px;font-weight:800;letter-spacing:-.03em}
+h2{font-size:1.5rem;margin:0 0 12px;font-weight:800}
+p{line-height:1.5;margin:0 0 12px;color:var(--muted)}
+.card{background:var(--card);border:2px solid var(--ink);border-radius:14px;padding:18px;margin-bottom:16px;box-shadow:4px 4px 0 var(--ink)}
+input{width:100%;font:inherit;padding:12px;border:2px solid var(--ink);border-radius:10px;margin-bottom:10px;background:#fff;color:var(--ink)}
+input[name=code]{text-transform:uppercase;letter-spacing:.2em;text-align:center}
+button{font:inherit;font-weight:600;cursor:pointer;border:2px solid var(--ink);border-radius:10px;padding:12px 18px;background:var(--yellow);color:var(--ink);box-shadow:3px 3px 0 var(--ink)}
+button:active{transform:translate(2px,2px);box-shadow:1px 1px 0 var(--ink)}
+button:focus-visible,input:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+button.wide{width:100%}
+button.alt{background:#fff}
+button:disabled{opacity:.5;cursor:default}
+.err{color:var(--pink);font-weight:600;min-height:1.4em}
+.cat{display:inline-block;background:var(--pink);color:#fff;font-weight:600;padding:3px 10px;border-radius:99px;margin-bottom:10px}
+.q{font-size:1.6rem;font-weight:800;line-height:1.25;margin:0 0 16px;color:var(--ink)}
+.rebus{font-size:2.8rem;text-align:center;letter-spacing:.1em}
+.bar{height:12px;border:2px solid var(--ink);border-radius:99px;overflow:hidden;background:#fff;margin-bottom:14px}
+.bar i{display:block;height:100%;background:var(--teal);width:100%}
+.choices{display:grid;gap:10px}
+.choices button{text-align:left;color:#fff;font-size:1.05rem;padding:14px}
+.choices button:nth-child(1){background:var(--blue)}
+.choices button:nth-child(2){background:var(--pink)}
+.choices button:nth-child(3){background:var(--teal)}
+.choices button:nth-child(4){background:#c47f00}
+.choices button.pick{outline:4px solid var(--ink);outline-offset:2px}
+.choices button.good{outline:4px solid var(--ink);background:var(--yellow);color:var(--ink)}
+.row{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 0;border-bottom:1px dashed #c5cbe3}
+.row:last-child{border:0}
+.row b{font-variant-numeric:tabular-nums}
+.gain{color:var(--teal);font-weight:800;margin-left:8px}
+.code{font-size:3rem;font-weight:800;letter-spacing:.18em;text-align:center;margin:4px 0 12px}
+.ok{color:var(--teal);font-weight:600}
+.meta{display:flex;justify-content:space-between;color:var(--muted);font-weight:600;margin-bottom:8px}
+.hidden{display:none}
+@media (prefers-reduced-motion:no-preference){.bar i{transition:width .2s linear}}
+</style>
+</head>
+<body>
+<main id="app"></main>
+<script src="/socket.io/socket.io.js"></script>
+<script>
+const socket = io();
+const app = document.getElementById("app");
+let S = null, me = null, myPick = null, qKey = "", timerId = null, endsAt = 0, ytOn = false;
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+socket.on("connect", () => { me = socket.id; });
+
+function home(err = "") {
+  app.innerHTML = `
+    <h1>Quiz entre collègues</h1>
+    <p>Culture générale, blind test, répliques de film, rébus. Le plus rapide et le plus juste gagne.</p>
+    <div class="card">
+      <h2>Ton prénom</h2>
+      <input id="name" maxlength="20" placeholder="Prénom" autocomplete="nickname">
+      <button class="wide" id="create">Créer un salon</button>
+    </div>
+    <div class="card">
+      <h2>Rejoindre un salon</h2>
+      <input name="code" id="code" maxlength="4" placeholder="CODE" autocomplete="off">
+      <button class="wide alt" id="join">Rejoindre</button>
+    </div>
+    <div class="err" id="err">${esc(err)}</div>`;
+  const nm = () => document.getElementById("name").value.trim();
+  const fail = (m) => (document.getElementById("err").textContent = m);
+  document.getElementById("create").onclick = () => nm() ? socket.emit("create", { name: nm() }) : fail("Entre ton prénom d'abord.");
+  document.getElementById("join").onclick = () => {
+    if (!nm()) return fail("Entre ton prénom d'abord.");
+    socket.emit("join", { name: nm(), code: document.getElementById("code").value }, (r) => !r.ok && fail(r.error));
+  };
+}
+
+const players = (list, showGain) => [...list].sort((a, b) => b.score - a.score).map((p) =>
+  `<div class="row"><span>${esc(p.name)}${p.id === me ? " (toi)" : ""}${showGain && p.gain ? `<span class="gain">+${p.gain}</span>` : ""}</span><b>${p.score}</b></div>`).join("");
+
+function render() {
+  const isHost = S.hostId === me;
+  if (S.state === "lobby") {
+    app.innerHTML = `
+      <h1>Salon</h1>
+      <div class="card"><p>Donne ce code à tes collègues :</p><div class="code">${S.code}</div>
+      ${S.players.map((p) => `<div class="row"><span>${esc(p.name)}${p.id === S.hostId ? " (hôte)" : ""}</span></div>`).join("")}</div>
+      ${isHost ? `<button class="wide" id="start">Lancer la partie</button>` : `<p>En attente de l'hôte…</p>`}`;
+    if (isHost) document.getElementById("start").onclick = () => socket.emit("start");
+    qKey = ""; return;
+  }
+  if (S.state === "end") {
+    app.innerHTML = `<h1>Classement final</h1><div class="card">${players(S.players)}</div>
+      ${isHost ? `<button class="wide" id="again">Rejouer</button>` : ""}`;
+    if (isHost) document.getElementById("again").onclick = () => socket.emit("again");
+    clearInterval(timerId); return;
+  }
+  const q = S.q, revealing = S.state === "reveal";
+  const key = S.idx + ":" + S.state;
+  if (S.state === "question" && qKey !== S.idx + "") { myPick = null; ytOn = false; qKey = S.idx + ""; }
+  const done = myPick !== null || (S.players.find((p) => p.id === me) || {}).answered;
+  let input = "";
+  if (q.type === "qcm") {
+    input = `<div class="choices">${q.choices.map((c, i) =>
+      `<button data-i="${i}" ${done || revealing ? "disabled" : ""} class="${myPick === i ? "pick" : ""}">${esc(c)}</button>`).join("")}</div>`;
+  } else if (!revealing) {
+    input = done ? `<p class="ok">Réponse envoyée : ${esc(myPick ?? "")}</p>` :
+      `<input id="txt" placeholder="Ta réponse" autocomplete="off"><button class="wide" id="send">Valider</button>`;
+  }
+  const audio = q.yt ? `<div class="card"><button id="play">▶ Écouter l'extrait</button><div id="yt"></div></div>` : "";
+  app.innerHTML = `
+    <div class="meta"><span>Question ${S.idx}/${S.total}</span><span>${S.state === "question" ? S.players.filter((p) => p.answered).length + "/" + S.players.length + " ont répondu" : ""}</span></div>
+    ${!revealing ? `<div class="bar"><i id="bar"></i></div>` : ""}
+    <div class="card"><span class="cat">${esc(q.cat)}</span>
+      <p class="q ${q.cat === "Rébus" ? "rebus" : ""}">${esc(q.q)}</p>${input}
+      ${revealing ? `<p class="ok">Bonne réponse : ${esc(S.reveal.answer)}</p>` : ""}</div>
+    ${audio}
+    ${revealing ? `<div class="card"><h2>Scores</h2>${players(S.players, true)}</div>
+      ${isHost ? `<button class="wide" id="next">${S.idx === S.total ? "Voir le classement" : "Question suivante"}</button>` : `<p>L'hôte lance la suite…</p>`}` : ""}`;
+
+  document.querySelectorAll(".choices button").forEach((b) => b.onclick = () => { myPick = +b.dataset.i; socket.emit("answer", { value: myPick }); render(); });
+  if (revealing && q.type === "qcm") {
+    const good = S.players && S.reveal.answer;
+    document.querySelectorAll(".choices button").forEach((b) => { if (b.textContent === good) b.classList.add("good"); else if (+b.dataset.i === myPick) b.classList.add("pick"); });
+  }
+  const send = document.getElementById("send");
+  if (send) {
+    const go = () => { const v = document.getElementById("txt").value.trim(); if (!v) return; myPick = v; socket.emit("answer", { value: v }); render(); };
+    send.onclick = go; document.getElementById("txt").onkeydown = (e) => e.key === "Enter" && go();
+    if (S.state === "question") document.getElementById("txt").focus();
+  }
+  const nx = document.getElementById("next"); if (nx) nx.onclick = () => socket.emit("next");
+  const play = document.getElementById("play");
+  if (play) play.onclick = () => {
+    document.getElementById("yt").innerHTML = `<iframe width="1" height="1" style="position:absolute;opacity:0" allow="autoplay" src="https://www.youtube.com/embed/${encodeURIComponent(q.yt)}?autoplay=1&start=${+q.start || 0}"></iframe><p class="ok">Lecture en cours…</p>`;
+  };
+  clearInterval(timerId);
+  if (S.state === "question") {
+    endsAt = Date.now() + S.remaining;
+    const bar = document.getElementById("bar");
+    timerId = setInterval(() => { const f = Math.max(0, (endsAt - Date.now()) / S.limit); if (bar) bar.style.width = f * 100 + "%"; }, 100);
+  }
+}
+
+socket.on("state", (s) => {
+  const prev = S; S = s;
+  // Évite de réafficher (et d'effacer une saisie) quand seul le compteur de réponses change.
+  const typing = document.getElementById("txt");
+  if (prev && prev.state === s.state && prev.idx === s.idx && typing && typing.value && s.state === "question") {
+    const cnt = document.querySelector(".meta span:last-child");
+    if (cnt) cnt.textContent = s.players.filter((p) => p.answered).length + "/" + s.players.length + " ont répondu";
+    return;
+  }
+  render();
+});
+home();
+</script>
+</body>
+</html>
