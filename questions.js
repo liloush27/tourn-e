@@ -419,8 +419,176 @@ const tops = [
     ["Tunisie"],
   ], "Seasia Stats, arrivées internationales en 2025"),
 
+  // ===== NOUVEAUX TOPS (début) =====
+  top5("Quels sont les 5 prénoms de garçons les plus donnés en France en 2025 ?", [
+    ["Gabriel"],
+    ["Noah"],
+    ["Léo", "Leo"],
+    ["Raphaël", "Raphael"],
+    ["Louis"],
+  ], "Insee, fichier des prénoms 2025"),
+
+  top5("Quels sont les 5 prénoms de filles les plus donnés en France en 2025 ?", [
+    ["Louise"],
+    ["Jade"],
+    ["Ambre"],
+    ["Alma"],
+    ["Alba"],
+  ], "Insee, fichier des prénoms 2025"),
+
+  top5("Quels sont les 3 animaux de compagnie les plus nombreux en France ?", [
+    ["Poissons", "Poisson", "Poisson rouge", "Aquarium"],
+    ["Chats", "Chat"],
+    ["Chiens", "Chien"],
+  ], "Baromètre Facco-Odoxa 2025-2026 (29 M de poissons, 16,6 M de chats, 9,6 M de chiens)"),
+
+  top5("Quelles sont les 3 voitures neuves les plus vendues en France en 2025 ?", [
+    ["Renault Clio", "Clio"],
+    ["Peugeot 208", "208"],
+    ["Dacia Sandero", "Sandero"],
+  ], "Immatriculations 2025 en France (NGC-Data / PFA)"),
+
+  top5("Quelles sont les 4 langues les plus parlées au monde, en comptant tous les locuteurs (natifs ou non) ?", [
+    ["Anglais", "English"],
+    ["Mandarin", "Chinois", "Chinois mandarin"],
+    ["Hindi"],
+    ["Espagnol", "Espanol"],
+  ], "Ethnologue 2026, nombre total de locuteurs"),
+
+  top5("Quels sont les 5 pays les plus peuplés du monde en 2026 ?", [
+    ["Inde"],
+    ["Chine"],
+    ["États-Unis", "Etats Unis", "USA", "US", "Amérique"],
+    ["Indonésie", "Indonesie"],
+    ["Pakistan"],
+  ], "ONU, projections de population 2026"),
+
+  // Attention : l'ordre des deux premiers peut changer, ils sont séparés de quelques millions de dollars.
+  top5("Quels sont les 5 plus gros succès du box-office mondial de tous les temps ?", [
+    ["Avengers: Endgame", "Endgame", "Avengers"],
+    ["Avatar"],
+    ["Spider-Man: Brand New Day", "Brand New Day", "Spider-Man"],
+    ["Avatar: La Voie de l'eau", "Avatar La Voie de l'eau", "Avatar 2", "La Voie de l'eau", "The Way of Water", "Avatar The Way of Water"],
+    ["Titanic"],
+  ], "Classement du box-office mondial, octobre 2026 (peut évoluer)"),
+  // ===== NOUVEAUX TOPS (fin) =====
+
   // Ajoute les tiennes ici, par exemple :
   // top5("Quel est le sport le plus pratiqué en France ?", ["Marche", "Natation", "Vélo", "Course à pied", "Football"], "ma source"),
+];
+
+/* ==================================================================
+   REMETS DANS L'ORDRE : albums, films, séries, événements
+   Le joueur voit les éléments mélangés et les range avec les flèches ▲ ▼.
+   Écris les éléments DANS LE BON ORDRE, TOUJOURS du plus ancien au plus récent
+   (c'est ce que le jeu demande aux joueurs ; il les mélange tout seul) :
+
+   ordre("Catégorie", "Énoncé de la question", [
+     ["Élément 1", "détail affiché à la révélation (souvent l'année)"],
+     ["Élément 2", "détail"],
+     ...
+   ], 45)
+
+   De 3 à 6 éléments. Évite deux éléments de la même année (ordre ambigu).
+   Points : chaque élément bien placé = 100 points. Tout juste = comme une
+   bonne réponse (500 à 1000 selon la vitesse) et la série compte. Le dernier
+   chiffre est le temps en secondes (45 par défaut).
+   ================================================================== */
+const ordre = (cat, q, items, t = 45) => ({
+  cat: "Dans l'ordre · " + cat, q, t,
+  order: items.map((i) => { const [label, detail = ""] = [].concat(i); return [label, detail]; }),
+});
+
+const ordres = [
+  // ===== ALBUMS =====
+  ordre("Albums", "Remets ces albums de Michael Jackson dans l'ordre de sortie.", [
+    ["Off the Wall", "1979"], ["Thriller", "1982"], ["Bad", "1987"], ["Dangerous", "1991"], ["Invincible", "2001"],
+  ]),
+  ordre("Albums", "Remets ces albums de Daft Punk dans l'ordre de sortie.", [
+    ["Homework", "1997"], ["Discovery", "2001"], ["Human After All", "2005"], ["Random Access Memories", "2013"],
+  ]),
+  ordre("Albums", "Remets ces albums des Beatles dans l'ordre de sortie.", [
+    ["Please Please Me", "1963"], ["Revolver", "1966"], ["Sgt. Pepper's Lonely Hearts Club Band", "1967"], ["Abbey Road", "1969"], ["Let It Be", "1970"],
+  ]),
+  ordre("Albums", "Remets ces albums d'Adele dans l'ordre de sortie.", [
+    ["19", "2008"], ["21", "2011"], ["25", "2015"], ["30", "2021"],
+  ]),
+  ordre("Albums", "Remets ces albums de Queen dans l'ordre de sortie.", [
+    ["Queen", "1973"], ["A Night at the Opera", "1975"], ["News of the World", "1977"], ["The Game", "1980"], ["Innuendo", "1991"],
+  ]),
+  ordre("Albums", "Remets ces albums des Pink Floyd dans l'ordre de sortie.", [
+    ["The Piper at the Gates of Dawn", "1967"], ["The Dark Side of the Moon", "1973"], ["Wish You Were Here", "1975"], ["Animals", "1977"], ["The Wall", "1979"],
+  ]),
+  ordre("Albums", "Remets ces albums de Taylor Swift dans l'ordre de sortie.", [
+    ["Fearless", "2008"], ["1989", "2014"], ["Lover", "2019"], ["Midnights", "2022"], ["The Tortured Poets Department", "2024"],
+  ]),
+  ordre("Albums", "Remets ces albums de Coldplay dans l'ordre de sortie.", [
+    ["Parachutes", "2000"], ["A Rush of Blood to the Head", "2002"], ["X&Y", "2005"], ["Viva la Vida", "2008"], ["Mylo Xyloto", "2011"],
+  ]),
+  ordre("Albums", "Remets ces albums de Stromae dans l'ordre de sortie.", [
+    ["Cheese", "2010"], ["Racine carrée", "2013"], ["Multitude", "2022"],
+  ]),
+
+  // ===== FILMS ET SÉRIES =====
+  ordre("Films & séries", "Remets ces films Star Wars dans l'ordre de SORTIE en salle (pas dans l'ordre de l'histoire).", [
+    ["Un nouvel espoir", "1977"], ["L'Empire contre-attaque", "1980"], ["Le Retour du Jedi", "1983"], ["La Menace fantôme", "1999"], ["La Revanche des Sith", "2005"],
+  ]),
+  ordre("Films & séries", "Remets ces films Harry Potter dans l'ordre de sortie.", [
+    ["À l'école des sorciers", "2001"], ["Le Prisonnier d'Azkaban", "2004"], ["La Coupe de feu", "2005"], ["L'Ordre du Phénix", "2007"], ["Les Reliques de la Mort, 2e partie", "2011"],
+  ]),
+  ordre("Films & séries", "Remets ces films d'animation Disney dans l'ordre de sortie.", [
+    ["Blanche-Neige et les Sept Nains", "1937"], ["La Belle et la Bête", "1991"], ["Le Roi Lion", "1994"], ["La Reine des neiges", "2013"], ["Encanto", "2021"],
+  ]),
+  ordre("Films & séries", "Remets ces films Pixar dans l'ordre de sortie.", [
+    ["Toy Story", "1995"], ["Le Monde de Nemo", "2003"], ["Ratatouille", "2007"], ["Là-haut", "2009"], ["Vice-versa", "2015"],
+  ]),
+  ordre("Films & séries", "Remets ces séries dans l'ordre de leur première diffusion.", [
+    ["Friends", "1994"], ["Lost", "2004"], ["Breaking Bad", "2008"], ["Game of Thrones", "2011"], ["Stranger Things", "2016"],
+  ]),
+  ordre("Films & séries", "Remets ces séries dans l'ordre de leur première diffusion.", [
+    ["Les Simpson", "1989"], ["Prison Break", "2005"], ["The Walking Dead", "2010"], ["Peaky Blinders", "2013"], ["Squid Game", "2021"],
+  ]),
+  ordre("Films & séries", "Remets ces films de Christopher Nolan dans l'ordre de sortie.", [
+    ["Memento", "2000"], ["Batman Begins", "2005"], ["Inception", "2010"], ["Interstellar", "2014"], ["Oppenheimer", "2023"],
+  ]),
+  ordre("Films & séries", "Remets ces films de Quentin Tarantino dans l'ordre de sortie.", [
+    ["Reservoir Dogs", "1992"], ["Pulp Fiction", "1994"], ["Kill Bill : Volume 1", "2003"], ["Inglourious Basterds", "2009"], ["Django Unchained", "2012"],
+  ]),
+  ordre("Films & séries", "Remets ces films Marvel dans l'ordre de sortie.", [
+    ["Iron Man", "2008"], ["Avengers", "2012"], ["Black Panther", "2018"], ["Avengers : Endgame", "2019"], ["Spider-Man : No Way Home", "2021"],
+  ]),
+  ordre("Films & séries", "Remets ces films français dans l'ordre de sortie.", [
+    ["La Haine", "1995"], ["Le Fabuleux Destin d'Amélie Poulain", "2001"], ["Bienvenue chez les Ch'tis", "2008"], ["Intouchables", "2011"], ["Qu'est-ce qu'on a fait au Bon Dieu ?", "2014"],
+  ]),
+  ordre("Films & séries", "Remets ces films dans l'ordre de sortie.", [
+    ["Jurassic Park", "1993"], ["Titanic", "1997"], ["Matrix", "1999"], ["Gladiator", "2000"], ["Le Seigneur des anneaux : La Communauté de l'anneau", "2001"],
+  ]),
+
+  // ===== ÉVÉNEMENTS =====
+  ordre("Événements", "Remets ces événements dans l'ordre chronologique.", [
+    ["Prise de la Bastille", "1789"], ["Bataille de Waterloo", "1815"], ["Début de la Première Guerre mondiale", "1914"], ["Fin de la Seconde Guerre mondiale", "1945"], ["Chute du mur de Berlin", "1989"],
+  ]),
+  ordre("Événements", "Remets ces événements de la conquête spatiale dans l'ordre chronologique.", [
+    ["Lancement de Spoutnik 1", "1957"], ["Premier vol humain dans l'espace (Gagarine)", "1961"], ["Premiers pas sur la Lune", "1969"], ["Lancement du télescope Hubble", "1990"], ["Atterrissage du rover Curiosity sur Mars", "2012"],
+  ]),
+  ordre("Événements", "Remets ces lancements dans l'ordre chronologique.", [
+    ["Création de Facebook", "2004"], ["Lancement de YouTube", "2005"], ["Sortie du premier iPhone", "2007"], ["Lancement d'Instagram", "2010"], ["Lancement de ChatGPT", "2022"],
+  ]),
+  ordre("Événements", "Remets ces événements sportifs dans l'ordre chronologique.", [
+    ["Coupe du monde en France : victoire des Bleus", "1998"], ["Euro : victoire de la France (but en or de Trezeguet)", "2000"], ["Coupe du monde : le coup de boule de Zidane en finale", "2006"], ["Coupe du monde au Qatar : victoire de l'Argentine", "2022"], ["Jeux olympiques d'été à Paris", "2024"],
+  ]),
+  ordre("Événements", "Remets ces événements du XXe siècle dans l'ordre chronologique.", [
+    ["Naufrage du Titanic", "1912"], ["Krach de Wall Street", "1929"], ["Débarquement en Normandie", "1944"], ["Mai 68", "1968"], ["Catastrophe de Tchernobyl", "1986"],
+  ]),
+  ordre("Événements", "Remets ces événements de l'Histoire ancienne et médiévale dans l'ordre chronologique.", [
+    ["Mort de Jules César", "44 av. J.-C."], ["Chute de l'Empire romain d'Occident", "476"], ["Couronnement de Charlemagne", "800"], ["Prise de Constantinople par les Ottomans", "1453"], ["Découverte de l'Amérique par Christophe Colomb", "1492"],
+  ]),
+  ordre("Événements", "Remets ces avancées scientifiques dans l'ordre chronologique.", [
+    ["Imprimerie de Gutenberg", "vers 1450"], ["Théorie de la relativité restreinte d'Einstein", "1905"], ["Découverte de la pénicilline", "1928"], ["Découverte de la structure de l'ADN", "1953"], ["Naissance de la brebis Dolly, premier mammifère cloné", "1996"],
+  ]),
+  ordre("Événements", "Remets ces événements français dans l'ordre chronologique.", [
+    ["Naissance de la Ve République", "1958"], ["Abolition de la peine de mort", "1981"], ["Ouverture du tunnel sous la Manche", "1994"], ["Passage à l'euro (pièces et billets)", "2002"], ["Incendie de Notre-Dame de Paris", "2019"],
+  ]),
 ];
 
 /* ==================================================================
@@ -433,5 +601,5 @@ const autres = [
 
 module.exports = [
   ...culture, ...repliquesTexte, ...rebus,
-  ...blindTest, ...repliquesVideo, ...voixVideo, ...langues, ...tops, ...autres,
+  ...blindTest, ...repliquesVideo, ...voixVideo, ...langues, ...tops, ...ordres, ...autres,
 ];
