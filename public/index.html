@@ -1,0 +1,209 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Quiz entre collègues</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,600;12..96,800&display=swap" rel="stylesheet">
+<style>
+:root{--ink:#14193a;--bg:#e9eefb;--card:#fff;--pink:#e5307a;--yellow:#ffc93c;--teal:#0f9d8a;--blue:#3d5afe;--muted:#5b6285}
+*{box-sizing:border-box}
+body{margin:0;font-family:"Bricolage Grotesque",system-ui,sans-serif;background:var(--bg);color:var(--ink);min-height:100vh}
+main{max-width:640px;margin:0 auto;padding:20px 16px 48px}
+h1{font-size:2.4rem;line-height:1;margin:24px 0 8px;font-weight:800;letter-spacing:-.03em}
+h2{font-size:1.4rem;margin:0 0 12px;font-weight:800}
+p{line-height:1.5;margin:0 0 12px;color:var(--muted)}
+.card{background:var(--card);border:2px solid var(--ink);border-radius:14px;padding:18px;margin-bottom:16px;box-shadow:4px 4px 0 var(--ink)}
+input{width:100%;font:inherit;font-size:16px;padding:12px;border:2px solid var(--ink);border-radius:10px;margin-bottom:10px;background:#fff;color:var(--ink)}
+input.code{text-transform:uppercase;letter-spacing:.2em;text-align:center}
+button{font:inherit;font-weight:600;cursor:pointer;border:2px solid var(--ink);border-radius:10px;padding:12px 18px;background:var(--yellow);color:var(--ink);box-shadow:3px 3px 0 var(--ink);touch-action:manipulation}
+button:active{transform:translate(2px,2px);box-shadow:1px 1px 0 var(--ink)}
+button:focus-visible,input:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+button.wide{width:100%}
+button.alt{background:#fff}
+button:disabled{opacity:.5;cursor:default}
+.err{color:var(--pink);font-weight:600;min-height:1.4em}
+.cat{display:inline-block;background:var(--pink);color:#fff;font-weight:600;padding:3px 10px;border-radius:99px;margin-bottom:10px}
+.q{font-size:1.5rem;font-weight:800;line-height:1.25;margin:0 0 16px;color:var(--ink)}
+.q.big{font-size:2.6rem;text-align:center;letter-spacing:.1em}
+.bar{height:12px;border:2px solid var(--ink);border-radius:99px;overflow:hidden;background:#fff;margin-bottom:14px}
+.bar i{display:block;height:100%;background:var(--teal);width:100%}
+.qimg{max-width:100%;border-radius:10px;border:2px solid var(--ink);margin-bottom:14px}
+.row{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:8px 0;border-bottom:1px dashed #c5cbe3}
+.row:last-child{border:0}
+.row small{display:block;color:var(--muted)}
+.row b{font-variant-numeric:tabular-nums}
+.gain{color:var(--teal);font-weight:800;margin-left:8px}
+.good{color:var(--teal);font-weight:800}
+.bad{color:var(--pink);font-weight:800}
+.code{font-size:3rem;font-weight:800;letter-spacing:.18em;text-align:center;margin:4px 0 12px}
+.ok{color:var(--teal);font-weight:600}
+.meta{display:flex;justify-content:space-between;color:var(--muted);font-weight:600;margin-bottom:8px}
+.video{position:relative;padding-top:56.25%;margin-top:12px}
+.video iframe{position:absolute;inset:0;width:100%;height:100%;border:2px solid var(--ink);border-radius:10px}
+.audio-hidden{position:fixed;right:0;bottom:0;width:220px;height:124px;opacity:.01;pointer-events:none;border:0}
+@media (prefers-reduced-motion:no-preference){.bar i{transition:width .2s linear}}
+</style>
+</head>
+<body>
+<main id="app"></main>
+<script src="/socket.io/socket.io.js"></script>
+<script>
+const socket = io();
+const app = document.getElementById("app");
+const $ = (id) => document.getElementById(id);
+let S = null, me = null, sent = null, qIdx = 0, timerId = null, nbRounds = 10;
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+socket.on("connect", () => { me = socket.id; });
+
+/* ---------- Accueil ---------- */
+function home(err = "") {
+  app.innerHTML = `
+    <h1>Quiz entre collègues</h1>
+    <p>Culture générale, blind test, répliques de film, rébus. Le plus rapide et le plus juste gagne.</p>
+    <div class="card">
+      <h2>Ton prénom</h2>
+      <input id="name" maxlength="20" placeholder="Prénom" autocomplete="nickname">
+      <button class="wide" id="create">Créer un salon</button>
+    </div>
+    <div class="card">
+      <h2>Rejoindre un salon</h2>
+      <input class="code" id="code" maxlength="4" placeholder="CODE" autocomplete="off" autocapitalize="characters">
+      <button class="wide alt" id="join">Rejoindre</button>
+    </div>
+    <div class="err" id="err">${esc(err)}</div>`;
+  const nm = () => $("name").value.trim();
+  const fail = (m) => ($("err").textContent = m);
+  $("create").onclick = () => nm() ? socket.emit("create", { name: nm() }) : fail("Entre ton prénom d'abord.");
+  $("join").onclick = () => {
+    if (!nm()) return fail("Entre ton prénom d'abord.");
+    socket.emit("join", { name: nm(), code: $("code").value }, (r) => r && !r.ok && fail(r.error));
+  };
+}
+
+const topBoard = (list, source) => `<h2 style="margin-top:6px">Le classement</h2>` +
+  list.map((t, i) => `<div class="row"><span>${i + 1}. ${esc(t.name)}</span><b>${t.pts} pts</b></div>`).join("") +
+  (source ? `<p style="margin:10px 0 0;font-size:.85rem">Source : ${esc(source)}</p>` : "");
+
+const board = (list, detail) => [...list].sort((a, b) => b.score - a.score).map((p) => `
+  <div class="row"><span>${esc(p.name)}${p.id === me ? " (toi)" : ""}${detail && p.gain ? `<span class="gain">+${p.gain}</span>` : ""}
+  ${detail ? `<small class="${p.ok ? "good" : "bad"}">${p.ans ? (p.ok ? "✓ " : "✗ ") + esc(p.ans) + (p.rank ? ` (n°${p.rank})` : "") : "Pas de réponse"}</small>` : ""}</span><b>${p.score}</b></div>`).join("");
+
+/* ---------- YouTube ---------- */
+function ytUrl(q, autoplay) {
+  const p = new URLSearchParams({ playsinline: 1, rel: 0, modestbranding: 1, start: +q.start || 0 });
+  if (+q.end) p.set("end", +q.end);
+  if (autoplay) { p.set("autoplay", 1); p.set("controls", 0); }
+  return `https://www.youtube-nocookie.com/embed/${encodeURIComponent(q.yt)}?${p}`;
+}
+
+/* ---------- Affichage ---------- */
+function render() {
+  clearInterval(timerId);
+  const isHost = S.hostId === me;
+
+  if (S.state === "lobby") {
+    app.innerHTML = `
+      <h1>Salon</h1>
+      <div class="card"><p>Donne ce code à tes collègues :</p><div class="code">${S.code}</div>
+      ${S.players.map((p) => `<div class="row"><span>${esc(p.name)}${p.id === S.hostId ? " (hôte)" : ""}</span></div>`).join("")}</div>
+      ${isHost ? `<div class="card"><h2>Nombre de questions</h2>
+        <input id="nb" type="number" inputmode="numeric" min="1" max="${S.max}" value="${Math.min(nbRounds, S.max)}">
+        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px">${[5, 10, 15, 20, 30, 50].filter((n) => n <= S.max).map((n) => `<button class="alt" data-n="${n}">${n}</button>`).join("")}</div>
+        <p style="margin:0">${S.max} questions disponibles.</p></div>
+        <button class="wide" id="start">Lancer la partie</button>` : `<p>En attente de l'hôte…</p>`}`;
+    if (isHost) {
+      const nb = $("nb");
+      nb.oninput = () => { nbRounds = Math.max(1, parseInt(nb.value) || 1); };
+      document.querySelectorAll("[data-n]").forEach((b) => b.onclick = () => { nb.value = b.dataset.n; nbRounds = +b.dataset.n; });
+      $("start").onclick = () => socket.emit("start", { rounds: Math.max(1, parseInt(nb.value) || nbRounds) });
+    }
+    return;
+  }
+
+  if (S.state === "end") {
+    app.innerHTML = `<h1>Classement final</h1><div class="card">${board(S.players)}</div>
+      ${isHost ? `<button class="wide" id="again">Rejouer</button>` : ""}`;
+    if (isHost) $("again").onclick = () => socket.emit("again");
+    return;
+  }
+
+  const q = S.q, revealing = S.state === "reveal";
+  if (S.state === "question" && qIdx !== S.idx) { sent = null; qIdx = S.idx; }
+  const alreadyAnswered = (S.players.find((p) => p.id === me) || {}).answered;
+  if (alreadyAnswered && sent === null) sent = "";
+  const onlyEmoji = !/[a-zA-ZÀ-ÿ0-9]/.test(q.q);
+
+  let input = "";
+  if (!revealing) {
+    input = sent !== null
+      ? `<p class="ok" id="sentmsg">Réponse envoyée${sent ? " : " + esc(sent) : ""}. On attend les autres…</p>`
+      : `<form id="form" autocomplete="off">
+           <input id="txt" placeholder="Écris ta réponse" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="send">
+           <button class="wide" type="submit">Valider</button>
+         </form>`;
+  }
+
+  let media = "";
+  if (q.yt && !revealing) {
+    media = `<div class="card"><button id="play">▶ Lancer l'extrait</button><p style="margin:10px 0 0">Si tu n'entends rien, appuie sur le bouton.</p><span id="ytbox"></span></div>`;
+  } else if (q.yt && revealing && q.showVideo) {
+    media = `<div class="card"><div class="video"><iframe src="${ytUrl(q, false)}" allow="encrypted-media; picture-in-picture" allowfullscreen></iframe></div></div>`;
+  }
+
+  app.innerHTML = `
+    <div class="meta"><span>Question ${S.idx}/${S.total}</span><span id="cnt"></span></div>
+    ${!revealing ? `<div class="bar"><i id="bar"></i></div>` : ""}
+    <div class="card"><span class="cat">${esc(q.cat)}</span>
+      ${q.img ? `<img class="qimg" src="${esc(q.img)}" alt="">` : ""}
+      <p class="q ${onlyEmoji ? "big" : ""}">${esc(q.q)}</p>
+      ${q.top && !revealing ? `<p>Une seule réponse : plus elle est citée, plus tu gagnes de points.</p>` : ""}${input}
+      ${revealing ? (S.reveal.top ? topBoard(S.reveal.top, S.reveal.source) : `<p class="ok">Bonne réponse : ${esc(S.reveal.answer)}</p>`) : ""}</div>
+    ${media}
+    ${revealing ? `<div class="card"><h2>Scores</h2>${board(S.players, true)}</div>
+      ${isHost ? `<button class="wide" id="next">${S.idx === S.total ? "Voir le classement" : "Question suivante"}</button>` : `<p>L'hôte lance la suite…</p>`}` : ""}`;
+
+  updateCount();
+  if ($("form")) {
+    $("form").onsubmit = (e) => {
+      e.preventDefault();
+      const v = $("txt").value.trim();
+      if (!v) return;
+      sent = v;
+      socket.emit("answer", { value: v });
+      $("form").outerHTML = `<p class="ok" id="sentmsg">Réponse envoyée : ${esc(v)}. On attend les autres…</p>`;
+    };
+    $("txt").focus();
+  }
+  if ($("next")) $("next").onclick = () => socket.emit("next");
+  if ($("play")) {
+    const startAudio = () => {
+      $("ytbox").innerHTML = "";
+      setTimeout(() => { if ($("ytbox")) $("ytbox").innerHTML = `<iframe class="audio-hidden" allow="autoplay; encrypted-media" src="${ytUrl(q, true)}"></iframe>`; }, 50);
+      $("play").textContent = "↻ Réécouter";
+    };
+    $("play").onclick = startAudio;
+    if (S.state === "question") startAudio(); // lancement automatique (le bouton sert de secours)
+  }
+  if (S.state === "question") {
+    const endsAt = Date.now() + S.remaining;
+    timerId = setInterval(() => { const b = $("bar"); if (b) b.style.width = Math.max(0, (endsAt - Date.now()) / S.limit) * 100 + "%"; }, 100);
+  }
+}
+
+function updateCount() {
+  const el = $("cnt");
+  if (el && S.state === "question") el.textContent = S.players.filter((p) => p.answered).length + "/" + S.players.length + " ont répondu";
+}
+
+socket.on("state", (s) => {
+  const prev = S; S = s;
+  // Même question en cours : on ne touche pas à la zone de saisie, on met juste le compteur à jour.
+  if (prev && prev.state === "question" && s.state === "question" && prev.idx === s.idx && $("cnt")) return updateCount();
+  render();
+});
+home();
+</script>
+</body>
+</html>
