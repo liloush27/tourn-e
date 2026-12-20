@@ -1,4 +1,5 @@
 const path = require("path");
+const crypto = require("crypto");
 const express = require("express");
 const http = require("http");
 const { Server } = require("socket.io");
@@ -13,6 +14,22 @@ const ROUNDS = 10; // nombre de questions par défaut (l'hôte peut le changer d
 // Une question marquée media:true n'est jouée que si tu as renseigné son yt (ID YouTube).
 const USABLE = ALL_QUESTIONS.filter((q) => !q.media || q.yt);
 const rooms = {};
+
+// ----- Catégories : « Blind test · Rap FR » et « Blind test · Rap US » comptent comme un seul groupe « Blind test » -----
+const groupOf = (q) => q.cat.split(" · ")[0];
+const GROUPS = [...new Set(USABLE.map(groupOf))].map((name) => ({ name, count: USABLE.filter((q) => groupOf(q) === name).length }));
+const poolOf = (r) => (r.sel ? USABLE.filter((q) => r.sel.includes(groupOf(q))) : USABLE); // r.sel = null : toutes les catégories
+
+// ----- Reconnexion : délais de grâce (en millisecondes) -----
+const HOST_GRACE = 15 * 1000;       // un hôte déconnecté garde son rôle ce temps-là
+const LOBBY_GRACE = 60 * 1000;      // dans le salon d'attente, un joueur absent est retiré après ce délai
+const EMPTY_GRACE = 10 * 60 * 1000; // un salon sans personne de connecté est supprimé après ce délai
+
+// ----- Séries de bonnes réponses : 2 d'affilée = +50, 3 = +100, 4 = +150, 5 et plus = +200 -----
+const streakBonus = (n) => Math.min(Math.max(n - 1, 0), 4) * 50;
+
+// ----- « Remets dans l'ordre » : chaque élément bien placé rapporte 100 points ; tout juste = 500 à 1000 points -----
+const ORDER_POINTS = 100;
 
 const shuffle = (a) => { a = [...a]; for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 const norm = (s) => String(s).toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]/g, "");
@@ -42,15 +59,52 @@ function isCorrect(q, v) {
 }
 // ----- Jeu « Top classement » : plus la réponse est populaire, plus elle rapporte -----
 const TOP_POINTS = [1000, 800, 600, 400, 200]; // points du 1er, 2e, 3e, 4e, 5e
-const hit = (n, m) => (m.length <= 3 ? n === m : has(n, m));
 function topRank(q, v) {
   const n = norm(v || "");
   if (!n) return -1;
-  const found = [];
-  q.top.forEach((groupe, i) => { if (groupe.some((x) => hit(n, norm(x)))) found.push(i); });
-  return found.length === 1 ? found[0] : -1; // si le joueur cite plusieurs réponses d'un coup : refusé
+  // 1) On cherche chaque réponse du classement dans le texte tapé, et où elle se trouve.
+  const spans = q.top.map((groupe) => {
+    const s = [];
+    groupe.forEach((x) => {
+      const m = norm(x);
+      if (!m) return;
+      if (m.length <= 3) { if (n === m) s.push([0, n.length]); return; } // « US », « UK » : mot exact seulement
+      let i = n.indexOf(m);
+      while (i !== -1) { s.push([i, i + m.length]); i = n.indexOf(m, i + 1); }
+    });
+    return s;
+  });
+  if (spans.some((s) => s.length)) {
+    // Une réponse contenue dans une plus longue d'un autre rang est ignorée
+    // (ex. « Avatar » dans « Avatar 2 »). Si plusieurs réponses distinctes restent : refusé.
+    const dedans = (a, b) => b[0] <= a[0] && a[1] <= b[1] && b[1] - b[0] > a[1] - a[0];
+    const gardees = [];
+    spans.forEach((s, i) => {
+      if (s.some((a) => !spans.some((t, j) => j !== i && t.some((b) => dedans(a, b))))) gardees.push(i);
+    });
+    return gardees.length === 1 ? gardees[0] : -1;
+  }
+  // 2) Aucune réponse exacte : on tolère une faute de frappe sur les mots longs.
+  const flou = [];
+  q.top.forEach((groupe, i) => { if (groupe.some((x) => { const m = norm(x); return m.length > 5 && has(n, m); })) flou.push(i); });
+  return flou.length === 1 ? flou[0] : -1;
 }
-const answerText = (q) => (q.top ? q.top[0][0] : q.a[0]);
+const answerText = (q) => (q.order ? q.order.map((o) => o[0]).join(" → ") : q.top ? q.top[0][0] : q.a[0]);
+
+// ----- Jeu « Remets dans l'ordre » -----
+// Le joueur renvoie les positions (dans la liste mélangée affichée) rangées dans l'ordre qu'il propose.
+// On compte les éléments qui sont exactement à leur place ; tous bien placés = ordre parfait.
+function orderResult(r, q, v) {
+  const n = q.order.length;
+  if (!Array.isArray(v) || v.length !== n || new Set(v).size !== n || v.some((k) => !(k >= 0 && k < n))) return null;
+  const orig = v.map((k) => r.shuf[k]); // rang réel de chaque élément proposé
+  const exact = orig.filter((rang, i) => rang === i).length;
+  return { orig, exact, total: n };
+}
+function orderText(r, q, v) {
+  const res = orderResult(r, q, v);
+  return res ? res.orig.map((i) => q.order[i][0]).join(" → ") : "Réponse invalide";
+}
 
 function makeCode() {
   let c;
@@ -58,21 +112,43 @@ function makeCode() {
   return c;
 }
 
+// ----- Joueurs connectés / hôte / salons vides -----
+const online = (r) => Object.values(r.players).filter((p) => p.connected);
+const everyoneAnswered = (r) => { const o = online(r); return o.length > 0 && o.every((p) => p.answered); };
+function pickHost(r) {
+  const e = Object.entries(r.players).find(([, p]) => p.connected);
+  if (e) r.hostId = e[0];
+}
+function closeRoom(r) {
+  clearTimeout(r.timer);
+  clearTimeout(r.emptyTimer);
+  Object.values(r.players).forEach((p) => { clearTimeout(p.hostTimer); clearTimeout(p.dropTimer); });
+  delete rooms[r.code];
+}
+// Renvoie true si le salon a été fermé.
+function checkEmpty(r) {
+  clearTimeout(r.emptyTimer);
+  if (!Object.keys(r.players).length) { closeRoom(r); return true; }
+  if (!online(r).length) r.emptyTimer = setTimeout(() => closeRoom(r), EMPTY_GRACE);
+  return false;
+}
+
 function view(r) {
   const q = r.qs[r.i];
   return {
-    code: r.code, state: r.state, hostId: r.hostId, idx: r.i + 1, total: r.qs.length, max: USABLE.length,
+    code: r.code, state: r.state, hostId: r.hostId, idx: r.i + 1, total: r.qs.length, max: poolOf(r).length, cats: r.state === "lobby" ? GROUPS : null, sel: r.sel,
     players: Object.entries(r.players).map(([id, p]) => ({
       id, name: p.name, score: p.score, answered: p.answered, gain: p.gain,
-      ...(r.state === "reveal" ? { ans: p.answered ? String(p.value) : "", ok: p.gain > 0, rank: p.rank || 0 } : {}),
+      connected: p.connected, streak: p.streak, best: p.best,
+      ...(r.state === "reveal" ? { ans: p.answered ? (q && q.order ? orderText(r, q, p.value) : String(p.value)) : "", ok: !!p.perfect, rank: p.rank || 0, bonus: p.bonus || 0, note: p.note || "" } : {}),
     })),
     q: q && r.state !== "lobby" && r.state !== "end"
-      ? { cat: q.cat, q: q.q, img: q.img, yt: q.yt, start: q.start, end: q.end, showVideo: q.showVideo !== false, top: !!q.top }
+      ? { cat: q.cat, q: q.q, img: q.img, yt: q.yt, start: q.start, end: q.end, showVideo: q.showVideo !== false, top: !!q.top, items: q.order && r.shuf ? r.shuf.map((orig, k) => ({ id: k, label: q.order[orig][0] })) : null }
       : null,
     remaining: r.state === "question" ? Math.max(0, r.endsAt - Date.now()) : 0,
     limit: q ? (q.t || 20) * 1000 : 0,
     reveal: r.state === "reveal"
-      ? { answer: answerText(q), source: q.source || "", top: q.top ? q.top.map((g, i) => ({ name: g[0], pts: TOP_POINTS[i] })) : null }
+      ? { answer: answerText(q), source: q.source || "", top: q.top ? q.top.map((g, i) => ({ name: g[0], pts: TOP_POINTS[i] })) : null, order: q.order ? q.order.map(([name, detail]) => ({ name, detail })) : null }
       : null,
   };
 }
@@ -82,7 +158,13 @@ function nextQuestion(r) {
   r.i++;
   if (r.i >= r.qs.length) { r.state = "end"; return push(r); }
   const q = r.qs[r.i];
-  Object.values(r.players).forEach((p) => { p.answered = false; p.value = null; p.at = 0; p.gain = 0; });
+  if (q.order) { // mélange (jamais déjà dans le bon ordre)
+    const idx = q.order.map((_, i) => i);
+    let s;
+    do { s = shuffle(idx); } while (q.order.length > 1 && s.every((v, i) => v === i));
+    r.shuf = s;
+  } else r.shuf = null;
+  Object.values(r.players).forEach((p) => { p.answered = false; p.value = null; p.at = 0; p.gain = 0; p.bonus = 0; });
   r.state = "question";
   r.endsAt = Date.now() + (q.t || 20) * 1000;
   clearTimeout(r.timer);
@@ -96,14 +178,32 @@ function reveal(r) {
   const q = r.qs[r.i];
   const limit = (q.t || 20) * 1000;
   Object.values(r.players).forEach((p) => {
-    p.gain = 0; p.rank = 0;
+    p.gain = 0; p.rank = 0; p.bonus = 0; p.note = ""; p.perfect = false;
+    let base = 0, partial = 0;
+    const left = Math.max(0, limit - p.at);
     if (q.top) {
       const rang = p.answered ? topRank(q, p.value) : -1;
-      if (rang >= 0) { p.rank = rang + 1; p.gain = TOP_POINTS[rang]; p.score += p.gain; }
+      if (rang >= 0) { p.rank = rang + 1; base = TOP_POINTS[rang]; }
+    } else if (q.order) {
+      const res = p.answered ? orderResult(r, q, p.value) : null;
+      if (res && res.exact === res.total) base = 500 + Math.round((500 * left) / limit); // tout juste : points d'une bonne réponse + série
+      else if (res) { // sinon : 100 points par élément bien placé, sans série
+        partial = res.exact * ORDER_POINTS;
+        p.note = res.exact === 0 ? "aucun bien placé" : res.exact + (res.exact > 1 ? " bien placés" : " bien placé");
+      }
     } else if (p.answered && isCorrect(q, p.value)) {
-      const left = Math.max(0, limit - p.at);
-      p.gain = 500 + Math.round((500 * left) / limit);
+      base = 500 + Math.round((500 * left) / limit);
+    }
+    if (base > 0) {
+      p.perfect = true;
+      p.streak++;
+      p.best = Math.max(p.best, p.streak);
+      p.bonus = streakBonus(p.streak);
+      p.gain = base + p.bonus;
       p.score += p.gain;
+    } else {
+      if (partial > 0) { p.gain = partial; p.score += partial; }
+      if (p.answered || p.connected) p.streak = 0; // un joueur déconnecté qui n'a pas pu répondre garde sa série
     }
   });
   r.state = "reveal";
@@ -111,71 +211,134 @@ function reveal(r) {
 }
 
 io.on("connection", (socket) => {
-  let room = null;
+  let room = null, pid = null;
 
-  const enter = (r, name) => {
-    room = r;
+  const cleanName = (n) => String(n || "").trim().slice(0, 20) || "Joueur";
+  const safeId = (id) => String(id || "").slice(0, 64) || crypto.randomUUID();
+
+  // Rattache cette connexion à un joueur (nouveau, ou déjà connu : reconnexion).
+  const attach = (r, id, name) => {
+    let p = r.players[id];
+    if (p) { clearTimeout(p.hostTimer); clearTimeout(p.dropTimer); }
+    else p = r.players[id] = { name: cleanName(name), score: 0, answered: false, gain: 0, bonus: 0, streak: 0, best: 0 };
+    p.connected = true;
+    p.sid = socket.id;
+    room = r; pid = id;
     socket.join(r.code);
-    r.players[socket.id] = { name: String(name).trim().slice(0, 20) || "Joueur", score: 0, answered: false, gain: 0 };
-    if (!r.hostId) r.hostId = socket.id;
+    clearTimeout(r.emptyTimer);
+    if (!r.hostId || !r.players[r.hostId]) r.hostId = id;
     push(r);
   };
 
-  socket.on("create", ({ name }, cb) => {
-    const r = { code: makeCode(), hostId: null, players: {}, state: "lobby", qs: [], i: -1 };
+  // Marque un joueur comme absent (sans effacer son score) et prévoit la suite.
+  const goOffline = (r, id) => {
+    const p = r.players[id];
+    if (!p || !p.connected) return;
+    p.connected = false;
+    p.sid = null;
+    if (r.hostId === id) {
+      p.hostTimer = setTimeout(() => {
+        if (!p.connected && r.hostId === id && rooms[r.code]) { pickHost(r); push(r); }
+      }, HOST_GRACE);
+    }
+    if (r.state === "lobby") {
+      p.dropTimer = setTimeout(() => {
+        if (p.connected || r.players[id] !== p || !rooms[r.code]) return;
+        delete r.players[id];
+        if (r.hostId === id) pickHost(r);
+        if (!checkEmpty(r)) push(r);
+      }, LOBBY_GRACE);
+    }
+    if (r.state === "question" && everyoneAnswered(r)) reveal(r);
+    else push(r);
+    checkEmpty(r);
+  };
+
+  socket.on("create", ({ name, pid: id } = {}, cb) => {
+    const r = { code: makeCode(), hostId: null, players: {}, state: "lobby", qs: [], i: -1, sel: null };
     rooms[r.code] = r;
-    enter(r, name);
+    attach(r, safeId(id), name);
     cb && cb({ ok: true });
   });
 
-  socket.on("join", ({ name, code }, cb) => {
+  socket.on("join", ({ name, code, pid: id } = {}, cb) => {
     const r = rooms[String(code || "").trim().toUpperCase()];
     if (!r) return cb && cb({ ok: false, error: "Salon introuvable. Vérifie le code." });
-    if (r.state !== "lobby") return cb && cb({ ok: false, error: "La partie a déjà commencé." });
-    enter(r, name);
+    // 1) Reconnexion avec le même identifiant. 2) À défaut, reprise d'un joueur absent du même prénom.
+    let known = id && r.players[String(id).slice(0, 64)] ? String(id).slice(0, 64) : null;
+    if (!known) {
+      const nm = cleanName(name).toLowerCase();
+      const old = Object.entries(r.players).find(([, p]) => !p.connected && p.name.toLowerCase() === nm);
+      if (old) known = old[0];
+    }
+    if (known) attach(r, known, name);
+    else if (r.state !== "lobby") return cb && cb({ ok: false, error: "La partie a déjà commencé." });
+    else attach(r, safeId(id), name);
     cb && cb({ ok: true });
   });
 
   socket.on("start", (data) => {
-    if (!room || room.hostId !== socket.id || room.state !== "lobby") return;
+    if (!room || room.hostId !== pid || room.state !== "lobby") return;
     const demande = parseInt(data && data.rounds);
-    const n = Math.max(1, Math.min(demande || ROUNDS, USABLE.length));
-    room.qs = shuffle(USABLE).slice(0, n);
+    const pool = poolOf(room);
+    if (!pool.length) return; // aucune catégorie choisie
+    const n = Math.max(1, Math.min(demande || ROUNDS, pool.length));
+    room.qs = shuffle(pool).slice(0, n);
     nextQuestion(room);
   });
 
-  socket.on("answer", ({ value }) => {
+  // L'hôte choisit les catégories dans le salon (sel = liste de noms, ou null pour toutes).
+  socket.on("cats", ({ sel } = {}) => {
+    if (!room || room.hostId !== pid || room.state !== "lobby") return;
+    const connues = GROUPS.map((g) => g.name);
+    let s = Array.isArray(sel) ? [...new Set(sel.filter((x) => connues.includes(x)))] : null;
+    if (s && s.length === connues.length) s = null;
+    room.sel = s;
+    push(room);
+  });
+
+  socket.on("answer", ({ value } = {}) => {
     if (!room || room.state !== "question") return;
-    const p = room.players[socket.id];
+    const p = room.players[pid];
     if (!p || p.answered) return;
     const limit = (room.qs[room.i].t || 20) * 1000;
     p.answered = true;
-    p.value = value;
+    p.value = Array.isArray(value) ? value.slice(0, 12).map((x) => parseInt(x, 10)) : String(value ?? "").slice(0, 100);
     p.at = Math.min(limit, limit - (room.endsAt - Date.now()));
-    if (Object.values(room.players).every((x) => x.answered)) reveal(room);
+    if (everyoneAnswered(room)) reveal(room);
     else push(room);
   });
 
+  // L'hôte arrête la partie en cours : on passe directement au classement final.
+  socket.on("stop", () => {
+    if (!room || room.hostId !== pid || (room.state !== "question" && room.state !== "reveal")) return;
+    clearTimeout(room.timer);
+    room.state = "end";
+    push(room);
+  });
+
   socket.on("next", () => {
-    if (!room || room.hostId !== socket.id || room.state !== "reveal") return;
+    if (!room || room.hostId !== pid || room.state !== "reveal") return;
     nextQuestion(room);
   });
 
   socket.on("again", () => {
-    if (!room || room.hostId !== socket.id || room.state !== "end") return;
-    Object.values(room.players).forEach((p) => { p.score = 0; p.gain = 0; p.answered = false; });
+    if (!room || room.hostId !== pid || room.state !== "end") return;
+    // Les joueurs absents sont retirés, les autres repartent à zéro.
+    Object.entries(room.players).forEach(([id, p]) => {
+      if (!p.connected) { clearTimeout(p.hostTimer); clearTimeout(p.dropTimer); delete room.players[id]; return; }
+      p.score = 0; p.gain = 0; p.bonus = 0; p.streak = 0; p.best = 0; p.answered = false;
+    });
     room.state = "lobby"; room.i = -1; room.qs = [];
     push(room);
   });
 
   socket.on("disconnect", () => {
     if (!room) return;
-    delete room.players[socket.id];
-    const ids = Object.keys(room.players);
-    if (!ids.length) { clearTimeout(room.timer); delete rooms[room.code]; return; }
-    if (room.hostId === socket.id) room.hostId = ids[0];
-    if (room.state === "question" && ids.every((id) => room.players[id].answered)) reveal(room);
-    else push(room);
+    const p = room.players[pid];
+    // Si le joueur s'est reconnecté ailleurs entre-temps, cette vieille connexion est ignorée.
+    if (!p || p.sid !== socket.id) return;
+    goOffline(room, pid);
   });
 });
 
