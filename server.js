@@ -12,7 +12,8 @@ app.use(express.static(path.join(__dirname, "public")));
 
 const ROUNDS = 10; // nombre de questions par défaut (l'hôte peut le changer dans le salon)
 // Une question marquée media:true n'est jouée que si tu as renseigné son yt (ID YouTube).
-const USABLE = ALL_QUESTIONS.filter((q) => !q.media || q.yt);
+// Une question blur:true (image qui se dévoile) n'est jouée que si son image est renseignée.
+const USABLE = ALL_QUESTIONS.filter((q) => (!q.media || q.yt) && (!q.blur || q.img));
 const rooms = {};
 
 // ----- Catégories : « Blind test · Rap FR » et « Blind test · Rap US » comptent comme un seul groupe « Blind test » -----
@@ -30,6 +31,13 @@ const streakBonus = (n) => Math.min(Math.max(n - 1, 0), 4) * 50;
 
 // ----- « Remets dans l'ordre » : chaque élément bien placé rapporte 100 points ; tout juste = 500 à 1000 points -----
 const ORDER_POINTS = 100;
+
+// ----- « Plus ou moins » : une chance sur deux de deviner, donc des points plus bas (300 à 600) -----
+const PM_BASE = 300;
+const DEFAULT_DIR = ["Le plus ancien", "Le plus récent"];
+// Les deux propositions sont affichées dans un ordre tiré au hasard à chaque question (r.flip)
+const pmSides = (r, q) => (r.flip ? [q.pm[1], q.pm[0]] : q.pm);
+const pmGood = (r, q) => (r.flip ? 1 - q.pmAns : q.pmAns);
 
 const shuffle = (a) => { a = [...a]; for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 const norm = (s) => String(s).toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]/g, "");
@@ -140,15 +148,15 @@ function view(r) {
     players: Object.entries(r.players).map(([id, p]) => ({
       id, name: p.name, score: p.score, answered: p.answered, gain: p.gain,
       connected: p.connected, streak: p.streak, best: p.best,
-      ...(r.state === "reveal" ? { ans: p.answered ? (q && q.order ? orderText(r, q, p.value) : String(p.value)) : "", ok: !!p.perfect, rank: p.rank || 0, bonus: p.bonus || 0, note: p.note || "" } : {}),
+      ...(r.state === "reveal" ? { ans: p.answered ? (q && q.order ? orderText(r, q, p.value) : q && q.pm ? ((pmSides(r, q)[+p.value] || {}).name || "") : String(p.value)) : "", ok: !!p.perfect, rank: p.rank || 0, bonus: p.bonus || 0, note: p.note || "" } : {}),
     })),
     q: q && r.state !== "lobby" && r.state !== "end"
-      ? { cat: q.cat, q: q.q, img: q.img, yt: q.yt, start: q.start, end: q.end, showVideo: q.showVideo !== false, top: !!q.top, items: q.order && r.shuf ? r.shuf.map((orig, k) => ({ id: k, label: q.order[orig][0] })) : null }
+      ? { cat: q.cat, q: q.q, img: q.img, yt: q.yt, start: q.start, end: q.end, showVideo: q.showVideo !== false, top: !!q.top, blur: !!q.blur, dir: q.order ? (q.dir || DEFAULT_DIR) : null, choices: q.pm ? pmSides(r, q).map((x) => x.name) : null, items: q.order && r.shuf ? r.shuf.map((orig, k) => ({ id: k, label: q.order[orig][0] })) : null }
       : null,
     remaining: r.state === "question" ? Math.max(0, r.endsAt - Date.now()) : 0,
     limit: q ? (q.t || 20) * 1000 : 0,
     reveal: r.state === "reveal"
-      ? { answer: answerText(q), source: q.source || "", top: q.top ? q.top.map((g, i) => ({ name: g[0], pts: TOP_POINTS[i] })) : null, order: q.order ? q.order.map(([name, detail]) => ({ name, detail })) : null }
+      ? { answer: q.pm ? q.pm[q.pmAns].name : answerText(q), pm: q.pm ? pmSides(r, q).map((x) => ({ name: x.name, value: x.shown })) : null, dir: q.order ? (q.dir || DEFAULT_DIR) : null, source: q.source || "", top: q.top ? q.top.map((g, i) => ({ name: g[0], pts: TOP_POINTS[i] })) : null, order: q.order ? q.order.map(([name, detail]) => ({ name, detail })) : null }
       : null,
   };
 }
@@ -164,6 +172,7 @@ function nextQuestion(r) {
     do { s = shuffle(idx); } while (q.order.length > 1 && s.every((v, i) => v === i));
     r.shuf = s;
   } else r.shuf = null;
+  r.flip = !!q.pm && Math.random() < 0.5; // « plus ou moins » : on inverse parfois gauche et droite
   Object.values(r.players).forEach((p) => { p.answered = false; p.value = null; p.at = 0; p.gain = 0; p.bonus = 0; });
   r.state = "question";
   r.endsAt = Date.now() + (q.t || 20) * 1000;
@@ -191,6 +200,8 @@ function reveal(r) {
         partial = res.exact * ORDER_POINTS;
         p.note = res.exact === 0 ? "aucun bien placé" : res.exact + (res.exact > 1 ? " bien placés" : " bien placé");
       }
+    } else if (q.pm) {
+      if (p.answered && String(p.value) === String(pmGood(r, q))) base = PM_BASE + Math.round((PM_BASE * left) / limit);
     } else if (p.answered && isCorrect(q, p.value)) {
       base = 500 + Math.round((500 * left) / limit);
     }
