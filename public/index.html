@@ -30,6 +30,8 @@ button:disabled{opacity:.5;cursor:default}
 .bar{height:12px;border:2px solid var(--ink);border-radius:99px;overflow:hidden;background:#fff;margin-bottom:14px}
 .bar i{display:block;height:100%;background:var(--teal);width:100%}
 .qimg{max-width:100%;border-radius:10px;border:2px solid var(--ink);margin-bottom:14px}
+.blurwrap{overflow:hidden;border-radius:10px;border:2px solid var(--ink);margin-bottom:14px;background:#fff}
+.blurwrap img{display:block;width:100%;height:auto;transform:scale(1.15)}
 .row{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:8px 0;border-bottom:1px dashed #c5cbe3}
 .row:last-child{border:0}
 .row small{display:block;color:var(--muted)}
@@ -48,6 +50,8 @@ button:disabled{opacity:.5;cursor:default}
 .ord .n{font-weight:800;min-width:1.6em;color:var(--muted)}
 .ord .lab{flex:1;font-weight:600;line-height:1.3}
 .ord button{padding:8px 12px;min-width:44px;min-height:44px;box-shadow:2px 2px 0 var(--ink)}
+.duel{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:12px}
+.duel button{padding:22px 10px;font-size:1.15rem;white-space:normal;line-height:1.2}
 .ordhint{background:var(--yellow);border:2px solid var(--ink);border-radius:10px;padding:8px 12px;font-weight:800;margin-bottom:10px}
 .ordend{font-size:.85rem;font-weight:600;color:var(--muted);text-align:center;padding:4px 0}
 .code{font-size:3rem;font-weight:800;letter-spacing:.18em;text-align:center;margin:4px 0 12px}
@@ -76,6 +80,7 @@ if (!pid) {
   store.set("quiz.pid", pid);
 }
 const quit = () => { store.set("quiz.code", null); location.reload(); };
+const BLUR_MAX = 35; // flou de départ en pixels (augmente-le si l'image est trop facile à deviner)
 let S = null, me = pid, sent = null, qIdx = 0, timerId = null, nbRounds = 10, myOrder = null;
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 // À chaque (re)connexion, on retrouve sa place dans le salon si on en avait une.
@@ -91,7 +96,7 @@ socket.on("connect", () => {
 function home(err = "") {
   app.innerHTML = `
     <h1>Quiz entre collègues</h1>
-    <p>Culture générale, blind test, répliques de film, rébus. Le plus rapide et le plus juste gagne.</p>
+    <p>Culture générale, blind test, répliques de film, classements, plus ou moins. Le plus rapide et le plus juste gagne.</p>
     <div class="card">
       <h2>Ton prénom</h2>
       <input id="name" maxlength="20" placeholder="Prénom" autocomplete="nickname">
@@ -122,8 +127,11 @@ const topBoard = (list, source) => `<h2 style="margin-top:6px">Le classement</h2
   list.map((t, i) => `<div class="row"><span>${i + 1}. ${esc(t.name)}</span><b>${t.pts} pts</b></div>`).join("") +
   (source ? `<p style="margin:10px 0 0;font-size:.85rem">Source : ${esc(source)}</p>` : "");
 
-const orderBoard = (list) => `<h2 style="margin-top:6px">Le bon ordre</h2><p style="margin:0 0 6px;font-size:.85rem">Du plus ancien au plus récent</p>` +
+const orderBoard = (list, dir) => `<h2 style="margin-top:6px">Le bon ordre</h2><p style="margin:0 0 6px;font-size:.85rem">${esc((dir || ["Le plus ancien", "Le plus récent"]).join(" → "))}</p>` +
   list.map((t, i) => `<div class="row"><span>${i + 1}. ${esc(t.name)}</span><b>${esc(t.detail || "")}</b></div>`).join("");
+
+const pmBoard = (list) => `<h2 style="margin-top:6px">Les chiffres</h2>` +
+  list.map((t) => `<div class="row"><span>${esc(t.name)}</span><b>${esc(t.value)}</b></div>`).join("");
 
 const board = (list, detail, final) => [...list].sort((a, b) => b.score - a.score).map((p) => `
   <div class="row"><span>${esc(p.name)}${p.id === me ? " (toi)" : ""}${p.connected === false ? " (hors ligne)" : ""}${detail && p.streak >= 2 ? `<span class="streak">🔥${p.streak}</span>` : ""}${detail && p.gain ? `<span class="gain">+${p.gain}</span>` : ""}
@@ -143,10 +151,11 @@ function drawOrder(locked) {
   const el = $("ordlist");
   if (!el || !myOrder) return;
   const label = Object.fromEntries(S.q.items.map((it) => [it.id, it.label]));
-  el.innerHTML = `<div class="ordend">▲ Le plus ancien</div>` + myOrder.map((id, i) => `
+  const dir = S.q.dir || ["Le plus ancien", "Le plus récent"];
+  el.innerHTML = `<div class="ordend">▲ ${esc(dir[0])}</div>` + myOrder.map((id, i) => `
     <div class="ord"><span class="n">${i + 1}</span><span class="lab">${esc(label[id])}</span>${locked ? "" : `
       <button type="button" class="alt mv" data-i="${i}" data-d="-1" aria-label="Monter" ${i === 0 ? "disabled" : ""}>▲</button>
-      <button type="button" class="alt mv" data-i="${i}" data-d="1" aria-label="Descendre" ${i === myOrder.length - 1 ? "disabled" : ""}>▼</button>`}</div>`).join("") + `<div class="ordend">▼ Le plus récent</div>`;
+      <button type="button" class="alt mv" data-i="${i}" data-d="1" aria-label="Descendre" ${i === myOrder.length - 1 ? "disabled" : ""}>▼</button>`}</div>`).join("") + `<div class="ordend">▼ ${esc(dir[1])}</div>`;
   el.querySelectorAll(".mv").forEach((b) => b.onclick = () => {
     const i = +b.dataset.i, j = i + +b.dataset.d;
     [myOrder[i], myOrder[j]] = [myOrder[j], myOrder[i]];
@@ -213,9 +222,13 @@ function render() {
   if (q.items && !myOrder) myOrder = q.items.map((it) => it.id);
   let input = "";
   if (!revealing && q.items) {
-    input = `<div class="ordhint">Range du plus ANCIEN (en haut) au plus RÉCENT (en bas)</div><div id="ordlist"></div>` + (sent !== null
+    input = `<div class="ordhint">Range : « ${esc((q.dir || ["Le plus ancien", "Le plus récent"])[0])} » en haut, « ${esc((q.dir || ["Le plus ancien", "Le plus récent"])[1])} » en bas</div><div id="ordlist"></div>` + (sent !== null
       ? `<p class="ok" id="sentmsg">Ordre envoyé. On attend les autres…</p>`
       : `<button class="wide" id="sendord">Valider mon ordre</button>`);
+  } else if (!revealing && q.choices) {
+    input = sent !== null
+      ? `<p class="ok" id="sentmsg">Réponse envoyée${sent ? " : " + esc(sent) : ""}. On attend les autres…</p>`
+      : `<div class="duel">${q.choices.map((c, i) => `<button type="button" class="alt" data-c="${i}">${esc(c)}</button>`).join("")}</div>`;
   } else if (!revealing) {
     input = sent !== null
       ? `<p class="ok" id="sentmsg">Réponse envoyée${sent ? " : " + esc(sent) : ""}. On attend les autres…</p>`
@@ -236,10 +249,12 @@ function render() {
     <div class="meta"><span>Question ${S.idx}/${S.total}${myStreak >= 2 ? ` · 🔥 série de ${myStreak}` : ""}</span><span id="cnt"></span></div>
     ${!revealing ? `<div class="bar"><i id="bar"></i></div>` : ""}
     <div class="card"><span class="cat">${esc(q.cat)}</span>
-      ${q.img ? `<img class="qimg" src="${esc(q.img)}" alt="">` : ""}
+      ${q.img ? (q.blur && !revealing
+        ? `<div class="blurwrap"><img id="blurimg" src="${esc(q.img)}" alt="" style="filter:blur(${BLUR_MAX}px)"></div>`
+        : `<img class="qimg" src="${esc(q.img)}" alt="">`) : ""}
       <p class="q ${onlyEmoji ? "big" : ""}">${esc(q.q)}</p>
       ${q.top && !revealing ? `<p>Une seule réponse : plus elle est citée, plus tu gagnes de points.</p>` : ""}${input}
-      ${revealing ? (S.reveal.order ? orderBoard(S.reveal.order) : S.reveal.top ? topBoard(S.reveal.top, S.reveal.source) : `<p class="ok">Bonne réponse : ${esc(S.reveal.answer)}</p>`) : ""}</div>
+      ${revealing ? (S.reveal.order ? orderBoard(S.reveal.order, S.reveal.dir) : S.reveal.pm ? `<p class="ok">Bonne réponse : ${esc(S.reveal.answer)}</p>` + pmBoard(S.reveal.pm) : S.reveal.top ? topBoard(S.reveal.top, S.reveal.source) : `<p class="ok">Bonne réponse : ${esc(S.reveal.answer)}</p>`) : ""}</div>
     ${media}
     ${revealing ? `<div class="card"><h2>Scores</h2>${board(S.players, true)}</div>
       ${isHost ? `<button class="wide" id="next">${S.idx === S.total ? "Voir le classement" : "Question suivante"}</button>` : `<p>L'hôte lance la suite…</p>`}` : ""}
@@ -266,6 +281,13 @@ function render() {
     };
     $("txt").focus();
   }
+  document.querySelectorAll("[data-c]").forEach((b) => b.onclick = () => {
+    const i = +b.dataset.c;
+    sent = q.choices[i];
+    socket.emit("answer", { value: i });
+    const d = document.querySelector(".duel");
+    if (d) d.outerHTML = `<p class="ok" id="sentmsg">Réponse envoyée : ${esc(sent)}. On attend les autres…</p>`;
+  });
   if ($("next")) $("next").onclick = () => socket.emit("next");
   if ($("stop")) $("stop").onclick = () => { if (confirm("Arrêter la partie et afficher le classement ?")) socket.emit("stop"); };
   if ($("play")) {
@@ -279,7 +301,11 @@ function render() {
   }
   if (S.state === "question") {
     const endsAt = Date.now() + S.remaining;
-    timerId = setInterval(() => { const b = $("bar"); if (b) b.style.width = Math.max(0, (endsAt - Date.now()) / S.limit) * 100 + "%"; }, 100);
+    timerId = setInterval(() => {
+      const left = Math.max(0, (endsAt - Date.now()) / S.limit);
+      const b = $("bar"); if (b) b.style.width = left * 100 + "%";
+      const im = $("blurimg"); if (im) im.style.filter = `blur(${(BLUR_MAX * left).toFixed(1)}px)`; // le flou diminue avec le temps
+    }, 100);
   }
 }
 
