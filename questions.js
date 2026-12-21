@@ -37,6 +37,26 @@ const replique = (film, yt = "", start = 0, end = 10, alt = []) => ({
   cat: "Réplique de film", media: true, q: "De quel film (ou série) vient cette réplique ?",
   yt, start, end, a: [film, ...alt], t: 30,
 });
+// Image qui se dévoile : l'image est floue au début et devient nette quand le temps s'écoule.
+// Mets la photo dans public/images/ puis écris par ex. : devoile("Quel est ce monument ?", ["Tour Eiffel"], "images/tour-eiffel.jpg"),
+// Tant que le chemin de l'image est vide, la question est IGNOREE par le jeu.
+const devoile = (q, reponses, img = "", alt = [], t = 20) => ({
+  cat: "Image qui se dévoile", blur: true, q, img, a: [].concat(reponses, alt), t,
+});
+// Plus ou moins : deux propositions, on touche la bonne. La question dit ce qu'on cherche (le plus grand, le plus ancien...).
+//   plusmoins("Géographie", "Quel pays compte le plus d'habitants ?", ["France", 68], ["Allemagne", 84], "millions d'habitants")
+//   Ajoute true après l'unité pour chercher le PLUS PETIT / le PLUS ANCIEN :
+//   plusmoins("Cinéma", "Quel film est sorti en premier ?", ["Titanic", 1997], ["Star Wars", 1977], "", true)
+//   Sans unité (""), les chiffres sont affichés tels quels (pratique pour les années).
+//   Le côté gauche / droite est tiré au hasard à chaque partie.
+const plusmoins = (cat, q, a, b, unite = "", moins = false, t = 15) => {
+  const fmt = (v) => (unite ? v.toLocaleString("fr-FR").replace(/\u202f/g, "\u00a0") + " " + unite : String(v));
+  return {
+    cat: "Plus ou moins · " + cat, q, t,
+    pm: [{ name: a[0], shown: fmt(a[1]) }, { name: b[0], shown: fmt(b[1]) }],
+    pmAns: (moins ? a[1] < b[1] : a[1] > b[1]) ? 0 : 1, // indice de la bonne proposition
+  };
+};
 const voix = (nom, yt = "", start = 0, end = 8, alt = []) => ({
   cat: "À qui est cette voix ?", media: true, q: "À qui appartient cette voix ?",
   yt, start, end, a: [nom, ...alt], t: 30,
@@ -188,6 +208,270 @@ const culture = [
   { cat: "Technologie", q: "Que signifie « WWW » dans une adresse web ?", a: ["World Wide Web"] },
   { cat: "Technologie", q: "Qui est le fondateur de Facebook ?", a: ["Mark Zuckerberg", "Zuckerberg"] },
   { cat: "Technologie", q: "Quelle entreprise a créé l'iPhone ?", a: ["Apple"] },
+
+  // ===== QUESTIONS AJOUTÉES (facile / moyen / difficile) =====
+
+  // ----- GÉOGRAPHIE -----
+  // facile
+  { cat: "Géographie", q: "Quelle est la capitale de l'Italie ?", a: ["Rome"] },
+  { cat: "Géographie", q: "Quelle est la capitale de l'Allemagne ?", a: ["Berlin"] },
+  { cat: "Géographie", q: "Quelle est la capitale du Japon ?", a: ["Tokyo"] },
+  { cat: "Géographie", q: "Quelle est la capitale du Portugal ?", a: ["Lisbonne"] },
+  { cat: "Géographie", q: "Quel est le plus grand océan du monde ?", a: ["Pacifique", "Le Pacifique", "Océan Pacifique", "L'océan Pacifique"] },
+  { cat: "Géographie", q: "Sur quel continent se trouve l'Égypte ?", a: ["Afrique", "L'Afrique"] },
+  { cat: "Géographie", q: "Quel fleuve traverse Paris ?", a: ["La Seine", "Seine"] },
+  // moyen
+  { cat: "Géographie", q: "Quelle est la capitale de l'Australie ?", a: ["Canberra"] },
+  { cat: "Géographie", q: "Quelle est la capitale de la Suisse ?", a: ["Berne"] },
+  { cat: "Géographie", q: "Quelle est la capitale de la Pologne ?", a: ["Varsovie"] },
+  { cat: "Géographie", q: "Quelle est la capitale du Pérou ?", a: ["Lima"] },
+  { cat: "Géographie", q: "Dans quel pays se trouve la ville de Marrakech ?", a: ["Maroc", "Le Maroc"] },
+  { cat: "Géographie", q: "Quelle chaîne de montagnes sépare la France et l'Espagne ?", a: ["Pyrénées", "Les Pyrénées", "Pyrenees"] },
+  { cat: "Géographie", q: "Quel est le plus long fleuve d'Afrique ?", a: ["Le Nil", "Nil"] },
+  { cat: "Géographie", q: "Quelle est la plus grande île du monde (hors continents) ?", a: ["Groenland", "Le Groenland"] },
+  // difficile
+  { cat: "Géographie", q: "Quelle est la capitale de la Mongolie ?", a: ["Oulan-Bator", "Oulan Bator", "Ulan Bator", "Ulaanbaatar"], t: 25 },
+  { cat: "Géographie", q: "Quelle est la capitale de l'Éthiopie ?", a: ["Addis-Abeba", "Addis Abeba", "Addis-Abéba"], t: 25 },
+  { cat: "Géographie", q: "Quelle est la capitale de la Colombie ?", a: ["Bogota", "Bogotá"], t: 25 },
+  { cat: "Géographie", q: "Quel est le plus grand lac d'Afrique ?", a: ["Lac Victoria", "Victoria", "Le lac Victoria"], t: 25 },
+  { cat: "Géographie", q: "Quel est le plus long fleuve d'Asie ?", a: ["Yangtsé", "Yangtze", "Yangzi Jiang", "Fleuve Bleu", "Yang-Tsé"], t: 25 },
+  { cat: "Géographie", q: "Quel détroit sépare l'Asie de l'Amérique du Nord ?", a: ["Détroit de Béring", "Béring", "Bering", "Détroit de Bering"], t: 25 },
+
+  // ----- HISTOIRE -----
+  // facile
+  { cat: "Histoire", q: "Quel empereur français a été vaincu à Waterloo ?", a: ["Napoléon", "Napoléon Ier", "Napoleon Bonaparte", "Bonaparte", "Napoleon"] },
+  { cat: "Histoire", q: "Quelle civilisation a construit les pyramides de Gizeh ?", a: ["Les Égyptiens", "Égyptiens", "Égypte antique", "Egypte", "L'Égypte antique"] },
+  { cat: "Histoire", q: "Comment s'appelle le paquebot « insubmersible » qui a coulé en 1912 ?", a: ["Titanic", "Le Titanic"] },
+  { cat: "Histoire", q: "Qui était surnommée la Pucelle d'Orléans ?", a: ["Jeanne d'Arc"] },
+  { cat: "Histoire", q: "En quelle année l'homme a-t-il marché sur la Lune pour la première fois ?", a: ["1969"] },
+  // moyen
+  { cat: "Histoire", q: "Quel roi de France a été guillotiné en 1793 ?", a: ["Louis XVI", "Louis 16"] },
+  { cat: "Histoire", q: "En quelle année a débuté la Première Guerre mondiale ?", a: ["1914"] },
+  { cat: "Histoire", q: "Quel général carthaginois a traversé les Alpes avec des éléphants ?", a: ["Hannibal"] },
+  { cat: "Histoire", q: "Quel événement a eu lieu le 14 juillet 1789 ?", a: ["Prise de la Bastille", "La prise de la Bastille", "Bastille"] },
+  { cat: "Histoire", q: "Quelle reine d'Angleterre a régné de 1837 à 1901 ?", a: ["Victoria", "La reine Victoria", "Reine Victoria"] },
+  { cat: "Histoire", q: "Quel dirigeant allemand a dirigé le régime nazi ?", a: ["Hitler", "Adolf Hitler"] },
+  // difficile
+  { cat: "Histoire", q: "Quelle bataille de 1805 est considérée comme la plus grande victoire de Napoléon ?", a: ["Austerlitz", "La bataille d'Austerlitz"], t: 25 },
+  { cat: "Histoire", q: "Quel pharaon est célèbre pour son tombeau découvert en 1922 ?", a: ["Toutânkhamon", "Toutankhamon", "Tutankhamon", "Toutânkhamon Ier"], t: 25 },
+  { cat: "Histoire", q: "En quelle année a été signé le traité de Versailles ?", a: ["1919"], t: 25 },
+  { cat: "Histoire", q: "Quel roi de France a signé l'édit de Nantes en 1598 ?", a: ["Henri IV", "Henri 4"], t: 25 },
+  { cat: "Histoire", q: "Quel empire a été fondé par Gengis Khan ?", a: ["Empire mongol", "L'empire mongol", "Mongol", "Les Mongols", "Mongols"], t: 25 },
+  { cat: "Histoire", q: "Comment appelle-t-on le conflit entre la France et l'Angleterre de 1337 à 1453 ?", a: ["Guerre de Cent Ans", "La guerre de Cent Ans", "Cent Ans", "Guerre de 100 ans", "La guerre de 100 ans"], t: 25 },
+
+  // ----- SCIENCES -----
+  // facile
+  { cat: "Sciences", q: "Quelle planète est surnommée la planète rouge ?", a: ["Mars"] },
+  { cat: "Sciences", q: "Combien de jours compte une année ordinaire ?", a: ["365", "trois cent soixante-cinq"] },
+  { cat: "Sciences", q: "Quel gaz les plantes absorbent-elles pour faire la photosynthèse ?", a: ["Dioxyde de carbone", "CO2", "Le dioxyde de carbone", "Gaz carbonique", "Le gaz carbonique"] },
+  { cat: "Sciences", q: "À quelle température (en °C) l'eau bout-elle à pression normale ?", a: ["100", "100°C", "100 degrés", "cent"] },
+  { cat: "Sciences", q: "Quel astre éclaire la Terre pendant la journée ?", a: ["Soleil", "Le Soleil"] },
+  // moyen
+  { cat: "Sciences", q: "Quelle est la plus grande planète du système solaire ?", a: ["Jupiter"] },
+  { cat: "Sciences", q: "Comment s'appelle la force qui attire les objets vers la Terre ?", a: ["Gravité", "La gravité", "Gravitation", "La gravitation", "Pesanteur", "La pesanteur"] },
+  { cat: "Sciences", q: "Quel scientifique a découvert la pénicilline ?", a: ["Alexander Fleming", "Fleming"] },
+  { cat: "Sciences", q: "Quel est le symbole chimique de l'or ?", a: ["Au"] },
+  { cat: "Sciences", q: "Quel organe pompe le sang dans le corps humain ?", a: ["Cœur", "Coeur", "Le cœur", "Le coeur"] },
+  { cat: "Sciences", q: "Comment s'appelle notre galaxie ?", a: ["Voie lactée", "La Voie lactée", "Voie lactee"] },
+  // difficile
+  { cat: "Sciences", q: "Quel scientifique a formulé la loi de la gravitation universelle ?", a: ["Isaac Newton", "Newton"], t: 25 },
+  { cat: "Sciences", q: "Quel élément chimique a pour symbole « Na » ?", a: ["Sodium", "Le sodium"], t: 25 },
+  { cat: "Sciences", q: "Quel est le plus petit os du corps humain ?", a: ["Étrier", "L'étrier", "Etrier"], t: 25 },
+  { cat: "Sciences", q: "Quel chimiste russe est à l'origine du tableau périodique des éléments ?", a: ["Mendeleïev", "Mendeleiev", "Dmitri Mendeleïev", "Dmitri Mendeleev", "Mendeleev"], t: 25 },
+  { cat: "Sciences", q: "Quelle est la planète la plus chaude du système solaire ?", a: ["Vénus", "Venus"], t: 25 },
+  { cat: "Sciences", q: "Quel physicien français a découvert la radioactivité en 1896 ?", a: ["Henri Becquerel", "Becquerel"], t: 25 },
+  { cat: "Sciences", q: "Combien de dents compte un adulte, dents de sagesse comprises ?", a: ["32", "trente-deux", "trente deux"], t: 25 },
+
+  // ----- CINÉMA & SÉRIES -----
+  // facile
+  { cat: "Cinéma & séries", q: "Quelle série met en scène Eleven et le « Monde à l'envers » ?", a: ["Stranger Things"] },
+  { cat: "Cinéma & séries", q: "Quelle saga met en scène Luke Skywalker et Dark Vador ?", a: ["Star Wars", "La guerre des étoiles"] },
+  { cat: "Cinéma & séries", q: "Quel film d'animation Pixar a pour héros un petit robot qui trie les déchets sur Terre ?", a: ["WALL-E", "Wall E", "Walle"] },
+  { cat: "Cinéma & séries", q: "Quel acteur joue Iron Man dans les films Marvel ?", a: ["Robert Downey Jr.", "Robert Downey Junior", "Robert Downey Jr", "Downey Jr", "Downey"] },
+  { cat: "Cinéma & séries", q: "Dans quel film d'animation retrouve-t-on les jouets Woody et Buzz l'Éclair ?", a: ["Toy Story"] },
+  // moyen
+  { cat: "Cinéma & séries", q: "Quel réalisateur a fait Les Dents de la mer, E.T. et Jurassic Park ?", a: ["Steven Spielberg", "Spielberg"] },
+  { cat: "Cinéma & séries", q: "Quelle actrice joue Katniss Everdeen dans Hunger Games ?", a: ["Jennifer Lawrence", "Lawrence"] },
+  { cat: "Cinéma & séries", q: "Dans quelle série suit-on la famille Shelby à Birmingham ?", a: ["Peaky Blinders"] },
+  { cat: "Cinéma & séries", q: "Quel acteur joue le Joker dans The Dark Knight (2008) ?", a: ["Heath Ledger", "Ledger"] },
+  { cat: "Cinéma & séries", q: "Dans quelle série française Omar Sy joue-t-il le voleur Assane Diop ?", a: ["Lupin", "Arsène Lupin"] },
+  { cat: "Cinéma & séries", q: "Quel acteur joue le rôle de Forrest Gump ?", a: ["Tom Hanks", "Hanks"] },
+  // difficile
+  { cat: "Cinéma & séries", q: "Qui a réalisé Le Parrain ?", a: ["Francis Ford Coppola", "Coppola"], t: 25 },
+  { cat: "Cinéma & séries", q: "Qui a réalisé Psychose (1960) ?", a: ["Alfred Hitchcock", "Hitchcock"], t: 25 },
+  { cat: "Cinéma & séries", q: "Quel film de 1994 raconte l'histoire d'Andy Dufresne dans la prison de Shawshank ?", a: ["Les Évadés", "Les Evades", "The Shawshank Redemption", "Shawshank Redemption", "Shawshank"], t: 25 },
+  { cat: "Cinéma & séries", q: "Quel film de Hayao Miyazaki a remporté l'Oscar du meilleur film d'animation en 2003 ?", a: ["Le Voyage de Chihiro", "Chihiro", "Voyage de Chihiro"], t: 25 },
+  { cat: "Cinéma & séries", q: "Dans quelle série suit-on un parrain mafieux du New Jersey nommé Tony ?", a: ["Les Soprano", "The Sopranos", "Soprano", "Sopranos"], t: 25 },
+  { cat: "Cinéma & séries", q: "Quel film du Seigneur des anneaux a remporté 11 Oscars en 2004 ?", a: ["Le Retour du roi", "Retour du roi", "The Return of the King", "Return of the King"], t: 25 },
+
+  // ----- MUSIQUE -----
+  // facile
+  { cat: "Musique", q: "Quel groupe britannique a chanté « Hey Jude » ?", a: ["The Beatles", "Les Beatles", "Beatles"] },
+  { cat: "Musique", q: "Quel instrument de musique possède 88 touches ?", a: ["Piano", "Le piano"] },
+  { cat: "Musique", q: "Quelle chanteuse est surnommée « la Reine de la pop » ?", a: ["Madonna"] },
+  { cat: "Musique", q: "Quel chanteur sud-coréen a fait danser le monde entier avec « Gangnam Style » ?", a: ["Psy", "PSY"] },
+  // moyen
+  { cat: "Musique", q: "Quel groupe a sorti l'album The Dark Side of the Moon ?", a: ["Pink Floyd"] },
+  { cat: "Musique", q: "Quel chanteur belge a écrit « Ne me quitte pas » ?", a: ["Jacques Brel", "Brel"] },
+  { cat: "Musique", q: "Quelle chanteuse britannique a sorti l'album 21 ?", a: ["Adele"] },
+  { cat: "Musique", q: "Quel duo français de musique électronique est connu pour « Get Lucky » ?", a: ["Daft Punk"] },
+  { cat: "Musique", q: "Quel compositeur autrichien a écrit La Flûte enchantée ?", a: ["Mozart", "Wolfgang Amadeus Mozart"] },
+  { cat: "Musique", q: "Quel chanteur américain est surnommé « The Boss » ?", a: ["Bruce Springsteen", "Springsteen"] },
+  // difficile
+  { cat: "Musique", q: "Quel compositeur a écrit Le Boléro ?", a: ["Maurice Ravel", "Ravel"], t: 25 },
+  { cat: "Musique", q: "Quel groupe irlandais a pour chanteur Bono ?", a: ["U2"], t: 25 },
+  { cat: "Musique", q: "Quel compositeur polonais est célèbre pour ses nocturnes et ses polonaises pour piano ?", a: ["Frédéric Chopin", "Chopin"], t: 25 },
+  { cat: "Musique", q: "Quelle chanteuse de jazz était surnommée « Lady Day » ?", a: ["Billie Holiday", "Holiday"], t: 25 },
+  { cat: "Musique", q: "Quel groupe de rock a pour chanteur Mick Jagger ?", a: ["The Rolling Stones", "Rolling Stones", "Les Rolling Stones", "Stones"], t: 25 },
+
+  // ----- SPORT -----
+  // facile
+  { cat: "Sport", q: "Dans quel sport marque-t-on des essais ?", a: ["Rugby", "Le rugby"] },
+  { cat: "Sport", q: "Combien de joueurs d'une équipe de football sont sur le terrain ?", a: ["11", "onze"] },
+  { cat: "Sport", q: "Quel sport pratique Rafael Nadal ?", a: ["Tennis", "Le tennis"] },
+  { cat: "Sport", q: "Dans quel sport frappe-t-on une petite balle avec un club pour l'envoyer dans un trou ?", a: ["Golf", "Le golf"] },
+  { cat: "Sport", q: "Combien d'anneaux compte le logo olympique ?", a: ["5", "cinq"] },
+  // moyen
+  { cat: "Sport", q: "Quel tournoi de tennis se joue sur terre battue à Paris ?", a: ["Roland-Garros", "Roland Garros"] },
+  { cat: "Sport", q: "Quel pays a remporté la Coupe du monde de football en 2014 ?", a: ["Allemagne", "L'Allemagne"] },
+  { cat: "Sport", q: "Combien de sets faut-il gagner pour remporter un match de tennis masculin en Grand Chelem ?", a: ["3", "trois"] },
+  { cat: "Sport", q: "Quel footballeur est surnommé « CR7 » ?", a: ["Cristiano Ronaldo", "Ronaldo"] },
+  { cat: "Sport", q: "Quel boxeur américain était surnommé « The Greatest » ?", a: ["Mohamed Ali", "Muhammad Ali", "Mohammed Ali", "Ali", "Cassius Clay"] },
+  { cat: "Sport", q: "Quel club de football joue au Camp Nou ?", a: ["FC Barcelone", "Barcelone", "Barça", "Barca", "Le Barça", "FC Barcelona", "Barcelona"] },
+  { cat: "Sport", q: "Quel joueur français a marqué un triplé en finale de la Coupe du monde 2022 ?", a: ["Kylian Mbappé", "Mbappé", "Mbappe"] },
+  // difficile
+  { cat: "Sport", q: "Quel nageur américain détient le record de 23 médailles d'or olympiques ?", a: ["Michael Phelps", "Phelps"], t: 25 },
+  { cat: "Sport", q: "Quelle ville a accueilli les Jeux olympiques d'été en 2000 ?", a: ["Sydney"], t: 25 },
+  { cat: "Sport", q: "Quel Grand Prix de Formule 1 se déroule dans les rues de Monte-Carlo ?", a: ["Monaco", "Grand Prix de Monaco", "Le Grand Prix de Monaco", "Monte-Carlo", "Monte Carlo"], t: 25 },
+  { cat: "Sport", q: "Dans quel pays le judo est-il né ?", a: ["Japon", "Le Japon"], t: 25 },
+
+  // ----- LITTÉRATURE & ART -----
+  // facile
+  { cat: "Littérature & art", q: "Qui a écrit Le Comte de Monte-Cristo ?", a: ["Alexandre Dumas", "Dumas"] },
+  { cat: "Littérature & art", q: "Quel écrivain britannique a créé le détective Sherlock Holmes ?", a: ["Arthur Conan Doyle", "Conan Doyle", "Doyle"] },
+  { cat: "Littérature & art", q: "Quel peintre est célèbre pour ses Tournesols ?", a: ["Vincent van Gogh", "Van Gogh", "Vincent Van Gogh", "Gogh"] },
+  { cat: "Littérature & art", q: "Dans quel musée parisien est exposée la Joconde ?", a: ["Le Louvre", "Louvre", "Musée du Louvre", "Au Louvre"] },
+  { cat: "Littérature & art", q: "Qui a écrit Roméo et Juliette ?", a: ["William Shakespeare", "Shakespeare"] },
+  // moyen
+  { cat: "Littérature & art", q: "Qui a écrit Madame Bovary ?", a: ["Gustave Flaubert", "Flaubert"] },
+  { cat: "Littérature & art", q: "Quel peintre impressionniste a peint la série des Nymphéas ?", a: ["Claude Monet", "Monet"] },
+  { cat: "Littérature & art", q: "Quel sculpteur a réalisé Le Penseur ?", a: ["Auguste Rodin", "Rodin"] },
+  { cat: "Littérature & art", q: "Qui a écrit Le Seigneur des anneaux ?", a: ["J.R.R. Tolkien", "JRR Tolkien", "Tolkien"] },
+  { cat: "Littérature & art", q: "Quel auteur français a écrit Germinal ?", a: ["Émile Zola", "Zola", "Emile Zola"] },
+  { cat: "Littérature & art", q: "Quel peintre a réalisé La Liberté guidant le peuple ?", a: ["Eugène Delacroix", "Delacroix", "Eugene Delacroix"] },
+  // difficile
+  { cat: "Littérature & art", q: "Qui est l'auteur présumé de L'Odyssée ?", a: ["Homère", "Homere"], t: 25 },
+  { cat: "Littérature & art", q: "Quel peintre surréaliste est célèbre pour ses montres molles dans La Persistance de la mémoire ?", a: ["Salvador Dalí", "Dalí", "Dali", "Salvador Dali"], t: 25 },
+  { cat: "Littérature & art", q: "Qui a écrit Les Fleurs du mal ?", a: ["Charles Baudelaire", "Baudelaire"], t: 25 },
+  { cat: "Littérature & art", q: "Qui a écrit Voyage au bout de la nuit ?", a: ["Louis-Ferdinand Céline", "Céline", "Celine", "Louis-Ferdinand Celine"], t: 25 },
+  { cat: "Littérature & art", q: "Quel écrivain russe a écrit Guerre et Paix ?", a: ["Léon Tolstoï", "Tolstoï", "Tolstoi", "Leon Tolstoi", "Lev Tolstoï"], t: 25 },
+
+  // ----- ANIMAUX & NATURE -----
+  // facile
+  { cat: "Animaux & nature", q: "Quel animal est surnommé le roi de la savane ?", a: ["Lion", "Le lion"] },
+  { cat: "Animaux & nature", q: "Combien de pattes a un insecte ?", a: ["6", "six"] },
+  { cat: "Animaux & nature", q: "Quel insecte fabrique le miel ?", a: ["Abeille", "L'abeille", "Les abeilles", "Abeilles"] },
+  { cat: "Animaux & nature", q: "Quel est le plus grand félin du monde ?", a: ["Tigre", "Le tigre"] },
+  // moyen
+  { cat: "Animaux & nature", q: "Comment appelle-t-on les bébés de la grenouille ?", a: ["Têtards", "Têtard", "Tetard", "Les têtards", "Un têtard"] },
+  { cat: "Animaux & nature", q: "Quel oiseau qui ne vole pas vit en Antarctique ?", a: ["Manchot", "Le manchot", "Pingouin", "Le pingouin"] },
+  { cat: "Animaux & nature", q: "Quel animal marin a huit bras ?", a: ["Pieuvre", "La pieuvre", "Poulpe", "Le poulpe"] },
+  { cat: "Animaux & nature", q: "Quel est le plus grand oiseau du monde ?", a: ["Autruche", "L'autruche"] },
+  { cat: "Animaux & nature", q: "Quel animal australien se déplace en bondissant sur ses pattes arrière ?", a: ["Kangourou", "Le kangourou"] },
+  // difficile
+  { cat: "Animaux & nature", q: "Combien de cœurs possède une pieuvre ?", a: ["3", "trois"], t: 25 },
+  { cat: "Animaux & nature", q: "Quel est l'oiseau le plus rapide du monde en piqué ?", a: ["Faucon pèlerin", "Le faucon pèlerin", "Faucon pelerin"], t: 25 },
+  { cat: "Animaux & nature", q: "Quel arbre produit des glands ?", a: ["Chêne", "Le chêne", "Chene"], t: 25 },
+  { cat: "Animaux & nature", q: "Quel petit animal marin a un mâle qui porte les petits dans une poche ventrale ?", a: ["Hippocampe", "L'hippocampe"], t: 25 },
+  { cat: "Animaux & nature", q: "Quel est le plus grand rongeur du monde ?", a: ["Capybara", "Le capybara", "Cabiai", "Le cabiai"], t: 25 },
+
+  // ----- GASTRONOMIE -----
+  // facile
+  { cat: "Gastronomie", q: "Quel fromage garnit traditionnellement une pizza Margherita ?", a: ["Mozzarella", "La mozzarella"] },
+  { cat: "Gastronomie", q: "De quel pays vient le fromage feta ?", a: ["Grèce", "La Grèce"] },
+  { cat: "Gastronomie", q: "Quel ingrédient principal sert à fabriquer le pain ?", a: ["Farine", "La farine"] },
+  { cat: "Gastronomie", q: "Quel pays est célèbre pour ses moules-frites ?", a: ["Belgique", "La Belgique"] },
+  // moyen
+  { cat: "Gastronomie", q: "Dans quel pays est née la paella ?", a: ["Espagne", "L'Espagne"] },
+  { cat: "Gastronomie", q: "Quel est l'ingrédient principal du houmous ?", a: ["Pois chiche", "Pois chiches", "Les pois chiches", "Pois-chiche"] },
+  { cat: "Gastronomie", q: "Quel est le fruit de l'olivier ?", a: ["Olive", "L'olive", "Les olives", "Olives"] },
+  { cat: "Gastronomie", q: "Comment s'appelle la soupe froide espagnole à base de tomates ?", a: ["Gaspacho", "Le gaspacho", "Gazpacho"] },
+  { cat: "Gastronomie", q: "De quel pays vient le kimchi ?", a: ["Corée", "Corée du Sud", "La Corée", "La Corée du Sud"] },
+  // difficile
+  { cat: "Gastronomie", q: "Quelle graine est l'ingrédient principal du tahini ?", a: ["Sésame", "Le sésame", "Graines de sésame", "Sesame"], t: 25 },
+  { cat: "Gastronomie", q: "De quelle région française vient la bouillabaisse ?", a: ["Provence", "La Provence", "Marseille", "PACA"], t: 25 },
+  { cat: "Gastronomie", q: "Quel champignon souterrain, surnommé « diamant noir », est très recherché ?", a: ["Truffe", "La truffe", "Truffe noire"], t: 25 },
+  { cat: "Gastronomie", q: "Quel alcool est à la base du mojito ?", a: ["Rhum", "Le rhum"], t: 25 },
+  { cat: "Gastronomie", q: "Quelle pâtisserie française est faite de deux coques d'amande garnies de crème ou de ganache ?", a: ["Macaron", "Le macaron", "Macarons"], t: 25 },
+
+  // ----- MYTHOLOGIE -----
+  // facile
+  { cat: "Mythologie", q: "Comment s'appelle le roi des dieux grecs ?", a: ["Zeus"] },
+  { cat: "Mythologie", q: "Quelle déesse grecque est la déesse de la sagesse ?", a: ["Athéna", "Athena"] },
+  { cat: "Mythologie", q: "Quel dieu nordique manie le marteau Mjöllnir ?", a: ["Thor"] },
+  // moyen
+  { cat: "Mythologie", q: "Quel héros grec avait un point faible au talon ?", a: ["Achille"] },
+  { cat: "Mythologie", q: "Comment s'appelle le monstre à tête de taureau enfermé dans un labyrinthe ?", a: ["Minotaure", "Le Minotaure"] },
+  { cat: "Mythologie", q: "Comment s'appelle la déesse romaine de l'amour ?", a: ["Vénus", "Venus"] },
+  { cat: "Mythologie", q: "Quel dieu égyptien à tête de chacal préside à l'embaumement ?", a: ["Anubis"] },
+  { cat: "Mythologie", q: "Comment s'appelle le cheval ailé de la mythologie grecque ?", a: ["Pégase", "Pegase"] },
+  // difficile
+  { cat: "Mythologie", q: "Comment s'appelle le fleuve des Enfers dans la mythologie grecque ?", a: ["Styx", "Le Styx"], t: 25 },
+  { cat: "Mythologie", q: "Comment s'appelle le père de Thor dans la mythologie nordique ?", a: ["Odin"], t: 25 },
+  { cat: "Mythologie", q: "Quelle femme, dans la mythologie grecque, ouvre une jarre qui libère tous les maux ?", a: ["Pandore"], t: 25 },
+  { cat: "Mythologie", q: "Quel titan a volé le feu aux dieux pour le donner aux hommes ?", a: ["Prométhée", "Promethee"], t: 25 },
+  { cat: "Mythologie", q: "Comment s'appelle le dieu grec du vin ?", a: ["Dionysos", "Dionysus", "Bacchus"], t: 25 },
+
+  // ----- LANGUE FRANÇAISE -----
+  // facile
+  { cat: "Langue française", q: "Quel est le contraire de « grand » ?", a: ["Petit", "Petite"] },
+  { cat: "Langue française", q: "Quel est le pluriel de « journal » ?", a: ["Journaux", "Des journaux"] },
+  { cat: "Langue française", q: "Quel est le féminin de « roi » ?", a: ["Reine", "La reine"] },
+  // moyen
+  { cat: "Langue française", q: "Comment s'appelle le signe sous le « ç » ?", a: ["Cédille", "La cédille", "Cedille"] },
+  { cat: "Langue française", q: "Comment appelle-t-on un mot de sens contraire à un autre ?", a: ["Antonyme", "Un antonyme"] },
+  { cat: "Langue française", q: "Quel est le participe passé du verbe « résoudre » ?", a: ["Résolu", "Resolu"] },
+  { cat: "Langue française", q: "Quelle figure de style compare deux éléments avec « comme » ?", a: ["Comparaison", "La comparaison"] },
+  { cat: "Langue française", q: "Combien de voyelles compte l'alphabet français (y compris le « y ») ?", a: ["6", "six"] },
+  // difficile
+  { cat: "Langue française", q: "Quel est le pluriel de « œil » ?", a: ["Yeux", "Des yeux"], t: 25 },
+  { cat: "Langue française", q: "Comment appelle-t-on l'accent « ^ » ?", a: ["Accent circonflexe", "Circonflexe", "Un accent circonflexe", "L'accent circonflexe"], t: 25 },
+  { cat: "Langue française", q: "Quelle institution veille sur la langue française depuis 1635 ?", a: ["Académie française", "L'Académie française", "Academie francaise"], t: 25 },
+  { cat: "Langue française", q: "Quelle figure de style consiste à exagérer ?", a: ["Hyperbole", "L'hyperbole"], t: 25 },
+  { cat: "Langue française", q: "Comment appelle-t-on un mot qui se lit dans les deux sens, comme « kayak » ?", a: ["Palindrome", "Un palindrome"], t: 25 },
+
+  // ----- TECHNOLOGIE -----
+  // facile
+  { cat: "Technologie", q: "Comment s'appelle l'assistant vocal d'Apple ?", a: ["Siri"] },
+  { cat: "Technologie", q: "Quelle unité de mémoire informatique est composée de 8 bits ?", a: ["Octet", "Un octet", "Byte"] },
+  { cat: "Technologie", q: "Quelle entreprise a créé Windows ?", a: ["Microsoft"] },
+  // moyen
+  { cat: "Technologie", q: "Quel langage de programmation porte le nom d'un serpent ?", a: ["Python"] },
+  { cat: "Technologie", q: "Quel système d'exploitation mobile de Google équipe de nombreux smartphones ?", a: ["Android"] },
+  { cat: "Technologie", q: "Que veut dire l'acronyme « IA » ?", a: ["Intelligence artificielle", "L'intelligence artificielle"] },
+  { cat: "Technologie", q: "Quel informaticien a inventé le World Wide Web ?", a: ["Tim Berners-Lee", "Berners-Lee", "Berners Lee"] },
+  { cat: "Technologie", q: "Qui a fondé Amazon ?", a: ["Jeff Bezos", "Bezos"] },
+  // difficile
+  { cat: "Technologie", q: "Quel système d'exploitation libre a été créé par Linus Torvalds ?", a: ["Linux", "GNU/Linux"], t: 25 },
+  { cat: "Technologie", q: "Quel langage sert à structurer les pages web ?", a: ["HTML", "Le HTML"], t: 25 },
+  { cat: "Technologie", q: "Quelle société japonaise a créé la console PlayStation ?", a: ["Sony"], t: 25 },
+
+  // ----- JEUX VIDÉO -----
+  // facile
+  { cat: "Jeux vidéo", q: "Comment s'appelle le plombier moustachu de Nintendo ?", a: ["Mario", "Super Mario"] },
+  { cat: "Jeux vidéo", q: "Quel jeu consiste à construire et explorer un monde fait de cubes ?", a: ["Minecraft"] },
+  { cat: "Jeux vidéo", q: "Quel Pokémon jaune est la mascotte de la série ?", a: ["Pikachu"] },
+  { cat: "Jeux vidéo", q: "Quelle console Nintendo a succédé à la Wii U en 2017 ?", a: ["Switch", "Nintendo Switch", "La Switch"] },
+  // moyen
+  { cat: "Jeux vidéo", q: "Comment s'appelle le héros de la série The Legend of Zelda ?", a: ["Link"] },
+  { cat: "Jeux vidéo", q: "Quel studio a créé le jeu Fortnite ?", a: ["Epic Games", "Epic"] },
+  { cat: "Jeux vidéo", q: "Quel hérisson bleu est la mascotte de Sega ?", a: ["Sonic", "Sonic the Hedgehog"] },
+  { cat: "Jeux vidéo", q: "Dans quelle série de jeux incarne-t-on le Master Chief ?", a: ["Halo"] },
+  // difficile
+  { cat: "Jeux vidéo", q: "Quel jeu de Valve met en scène Gordon Freeman à Black Mesa ?", a: ["Half-Life", "Half Life"], t: 25 },
+  { cat: "Jeux vidéo", q: "Quelle entreprise japonaise a créé Pac-Man ?", a: ["Namco", "Bandai Namco"], t: 25 },
+  { cat: "Jeux vidéo", q: "Comment s'appelle le héros de la série de jeux The Witcher ?", a: ["Geralt", "Geralt de Riv", "Géralt"], t: 25 },
+  { cat: "Jeux vidéo", q: "Quel est le premier jeu d'arcade à succès, sorti par Atari en 1972 ?", a: ["Pong"], t: 25 },
 ];
 
 const repliquesTexte = [
@@ -195,11 +479,6 @@ const repliquesTexte = [
   { cat: "Réplique de film", q: "« Houston, nous avons un problème. » De quel film ?", a: ["Apollo 13"] },
   { cat: "Réplique de film", q: "« Les cons, ça ose tout. C'est même à ça qu'on les reconnaît. » De quel film ?", a: ["Les Tontons flingueurs", "Tontons flingueurs"] },
   { cat: "Réplique de film", q: "« C'est pas faux. » Dans quelle série ?", a: ["Kaamelott"] },
-];
-
-const rebus = [
-  { cat: "Rébus", q: "🚪 + 🍂", a: ["portefeuille", "porte feuille"], t: 30 },
-  { cat: "Rébus", q: "🐶 + 🦷", a: ["chiendent", "chien dent"], t: 30 },
 ];
 
 /* ==================================================================
@@ -232,7 +511,7 @@ const blindTest = [
   blind("Rap US", "Superman", "Eminem", "lPlePBCS6Ic", 45, 60),
 
   // --- Chanson française ---
-  blind("Chanson française", "La Vie en rose", "Édith Piaf", "0KvBnIvTFs", 45, 60),
+  blind("Chanson française", "La Vie en rose", "Édith Piaf", "-0KvBnIvTFs", 45, 60),
   blind("Chanson française", "Ne me quitte pas", "Jacques Brel", "oR_SZR_tmxM", 45, 60),
   blind("Chanson française", "La Bohème", "Charles Aznavour", "fVfnEyLOkrM", 45, 60),
   blind("Chanson française", "Les Champs-Élysées", "Joe Dassin", "1JhYYUWOBBs", 45, 60),
@@ -240,7 +519,7 @@ const blindTest = [
   blind("Chanson française", "Les lacs du Connemara", "Michel Sardou", "bpEmjxobvbY", 45, 60),
   blind("Chanson française", "Je l'aime à mourir", "Francis Cabrel", "MzvlalfN0Es", 45, 60),
   blind("Chanson française", "Quand la musique est bonne", "Jean-Jacques Goldman", "boDeijWuOY", 45, 60),
-  blind("Chanson française", "Mistral gagnant", "Renaud", "YqzuE-5RE8", 45, 60),
+  blind("Chanson française", "Mistral gagnant", "Renaud", "_YqzuE-5RE8", 45, 60),
   blind("Chanson française", "L'Aventurier", "Indochine", "M7X6oYg6iro", 45, 60),
   blind("Chanson française", "Désenchantée", "Mylène Farmer", "lzGmpqN9zZc", 45, 60),
   blind("Chanson française", "Paroles, paroles", "Dalida", "LYAvhujK4nA", 45, 60),
@@ -282,11 +561,20 @@ const blindTest = [
    Exemple : replique("Les Tontons flingueurs", "ID", 12, 20, ["Tontons flingueurs"]),
    ================================================================== */
 const repliquesVideo = [
-  replique("Les Visiteurs", "Mk4GJaE13gw", 50, 55),
+  replique("Les Visiteurs", "Mk4GJaE13gw", 50, 0),
   replique("OSS 117", "_SjPOYW3sZQ", 0, 0, ["OSS 117 Le Caire nid d'espions", "OSS 117 Rio ne répond plus"]),
-  replique("La Cité de la peur", "jtniiEIo4A4", 18, 32),
-  replique("Astérix et Obélix : Mission Cléopâtre", "", 0, 10, ["Mission Cléopâtre"]),
-  replique("Le Dîner de cons", "UYYwaFy05-U", 94, 120),
+  replique("La Cité de la peur", "jtniiEIo4A4", 18, 40),
+  replique("Astérix et Obélix : Mission Cléopâtre", "CwhHyd-g8_0", 15, 0, ["Mission Cléopâtre", "Astérix et Obélix"]),
+  replique("Un indien dans la ville", "1hJ1mxOBWZA", 40, 0),
+  replique("La boum", "FWom0JPXZUE", 32, 0),
+  replique("La guerre des boutons", "HEms7Jt4Uos", 0, 0),
+  replique("Taxi driver", "VduL8gl-4Ag", 0, 0),
+  replique("Les bronzés font du ski", "syJCMxz15KU", 40, 0),
+  replique("La classe américaine", "oE76tYhHcWM", 18, 0),
+  replique("Il était une fois dans l'ouest", "BxVNb52dkMI", 287, 317),
+  replique("Reservoir dogs", "XwWmRiS3G0Q", 0, 0),
+  replique("Le silence des agneaux", "bT4WJ_DJx50", 95, 0),
+  replique("300", "jIux_1zk4m0", 30, 0),
 ];
 
 /* ==================================================================
@@ -307,6 +595,14 @@ const voixVideo = [
   voix("Angèle", "cNkoBhNjLYE", 123, 143, ["Angele"]),
   voix("Gérard Depardieu", "m60drwHXavo", 27, 47),
   voix("Samir Nasri", "judRJvmNssM", 450, 470, ["Nasri"]),
+  voix("Jean-Claude Van Damme", "WUBRjhGJhPo", 0, 20, ["Van Damme", "JCVD"]),
+  voix("Freddy Gladieux", "mAkKzkb9_nA", 272, 292),
+  voix("Timothée Chalamet", "3N23ffGtxL0&t=22s", 112, 132),
+  voix("Vanessa Paradis", "EsSrTH-dDEU", 55, 75),
+  voix("Jérémy Ferrari", "KTrH6ijwk1Q", 50, 70, ["Jeremy Ferrari"]),
+  voix("PLK", "bhH51CWBmec", 98, 118),
+  voix("Vincent Cassel", "9m-yeN2ovF0", 125, 145),
+  voix("Leïla Bekhti", "jxeTI2a3fVs", 370, 390, ["Leila Bekhti"]),
 ];
 
 /* ==================================================================
@@ -494,8 +790,10 @@ const tops = [
    bonne réponse (500 à 1000 selon la vitesse) et la série compte. Le dernier
    chiffre est le temps en secondes (45 par défaut).
    ================================================================== */
-const ordre = (cat, q, items, t = 45) => ({
-  cat: "Dans l'ordre · " + cat, q, t,
+// Le 5e argument (facultatif) change le sens du classement, par ex. ["Le plus petit", "Le plus grand"].
+// Par défaut : du plus ancien au plus récent.
+const ordre = (cat, q, items, t = 45, dir = ["Le plus ancien", "Le plus récent"]) => ({
+  cat: "Dans l'ordre · " + cat, q, t, dir,
   order: items.map((i) => { const [label, detail = ""] = [].concat(i); return [label, detail]; }),
 });
 
@@ -513,17 +811,11 @@ const ordres = [
   ordre("Albums", "Remets ces albums d'Adele dans l'ordre de sortie.", [
     ["19", "2008"], ["21", "2011"], ["25", "2015"], ["30", "2021"],
   ]),
-  ordre("Albums", "Remets ces albums de Queen dans l'ordre de sortie.", [
-    ["Queen", "1973"], ["A Night at the Opera", "1975"], ["News of the World", "1977"], ["The Game", "1980"], ["Innuendo", "1991"],
-  ]),
   ordre("Albums", "Remets ces albums des Pink Floyd dans l'ordre de sortie.", [
     ["The Piper at the Gates of Dawn", "1967"], ["The Dark Side of the Moon", "1973"], ["Wish You Were Here", "1975"], ["Animals", "1977"], ["The Wall", "1979"],
   ]),
   ordre("Albums", "Remets ces albums de Taylor Swift dans l'ordre de sortie.", [
     ["Fearless", "2008"], ["1989", "2014"], ["Lover", "2019"], ["Midnights", "2022"], ["The Tortured Poets Department", "2024"],
-  ]),
-  ordre("Albums", "Remets ces albums de Coldplay dans l'ordre de sortie.", [
-    ["Parachutes", "2000"], ["A Rush of Blood to the Head", "2002"], ["X&Y", "2005"], ["Viva la Vida", "2008"], ["Mylo Xyloto", "2011"],
   ]),
   ordre("Albums", "Remets ces albums de Stromae dans l'ordre de sortie.", [
     ["Cheese", "2010"], ["Racine carrée", "2013"], ["Multitude", "2022"],
@@ -545,17 +837,8 @@ const ordres = [
   ordre("Films & séries", "Remets ces séries dans l'ordre de leur première diffusion.", [
     ["Friends", "1994"], ["Lost", "2004"], ["Breaking Bad", "2008"], ["Game of Thrones", "2011"], ["Stranger Things", "2016"],
   ]),
-  ordre("Films & séries", "Remets ces séries dans l'ordre de leur première diffusion.", [
-    ["Les Simpson", "1989"], ["Prison Break", "2005"], ["The Walking Dead", "2010"], ["Peaky Blinders", "2013"], ["Squid Game", "2021"],
-  ]),
   ordre("Films & séries", "Remets ces films de Christopher Nolan dans l'ordre de sortie.", [
     ["Memento", "2000"], ["Batman Begins", "2005"], ["Inception", "2010"], ["Interstellar", "2014"], ["Oppenheimer", "2023"],
-  ]),
-  ordre("Films & séries", "Remets ces films de Quentin Tarantino dans l'ordre de sortie.", [
-    ["Reservoir Dogs", "1992"], ["Pulp Fiction", "1994"], ["Kill Bill : Volume 1", "2003"], ["Inglourious Basterds", "2009"], ["Django Unchained", "2012"],
-  ]),
-  ordre("Films & séries", "Remets ces films Marvel dans l'ordre de sortie.", [
-    ["Iron Man", "2008"], ["Avengers", "2012"], ["Black Panther", "2018"], ["Avengers : Endgame", "2019"], ["Spider-Man : No Way Home", "2021"],
   ]),
   ordre("Films & séries", "Remets ces films français dans l'ordre de sortie.", [
     ["La Haine", "1995"], ["Le Fabuleux Destin d'Amélie Poulain", "2001"], ["Bienvenue chez les Ch'tis", "2008"], ["Intouchables", "2011"], ["Qu'est-ce qu'on a fait au Bon Dieu ?", "2014"],
@@ -589,6 +872,157 @@ const ordres = [
   ordre("Événements", "Remets ces événements français dans l'ordre chronologique.", [
     ["Naissance de la Ve République", "1958"], ["Abolition de la peine de mort", "1981"], ["Ouverture du tunnel sous la Manche", "1994"], ["Passage à l'euro (pièces et billets)", "2002"], ["Incendie de Notre-Dame de Paris", "2019"],
   ]),
+
+  // ===== CLASSEMENTS (pas seulement des dates : tailles, distances, poids...) =====
+  ordre("Sciences", "Range ces planètes de la plus proche à la plus lointaine du Soleil.", [
+    ["Mercure", "58 M km"], ["Mars", "228 M km"], ["Jupiter", "778 M km"], ["Saturne", "1 434 M km"], ["Neptune", "4 495 M km"],
+  ], 45, ["La plus proche du Soleil", "La plus lointaine"]),
+  ordre("Sciences", "Range ces éléments chimiques selon leur numéro atomique.", [
+    ["Hydrogène", "n° 1"], ["Hélium", "n° 2"], ["Carbone", "n° 6"], ["Fer", "n° 26"], ["Or", "n° 79"],
+  ], 45, ["Le plus petit numéro", "Le plus grand numéro"]),
+  ordre("Animaux", "Range ces animaux du plus léger au plus lourd (adulte).", [
+    ["Chat", "≈ 4 kg"], ["Lion", "≈ 190 kg"], ["Girafe", "≈ 1 200 kg"], ["Éléphant d'Afrique", "≈ 6 000 kg"], ["Baleine bleue", "≈ 150 000 kg"],
+  ], 45, ["Le plus léger", "Le plus lourd"]),
+  ordre("Animaux", "Range ces animaux de la gestation la plus courte à la plus longue.", [
+    ["Souris", "≈ 20 jours"], ["Chat", "≈ 2 mois"], ["Humain", "9 mois"], ["Girafe", "≈ 15 mois"], ["Éléphant", "≈ 22 mois"],
+  ], 45, ["La plus courte", "La plus longue"]),
+  ordre("Géographie", "Range ces sommets du plus bas au plus haut.", [
+    ["Puy de Dôme", "1 465 m"], ["Mont Blanc", "4 806 m"], ["Kilimandjaro", "5 895 m"], ["Aconcagua", "6 961 m"], ["Everest", "8 849 m"],
+  ], 45, ["Le plus bas", "Le plus haut"]),
+  ordre("Géographie", "Range ces fleuves du plus court au plus long.", [
+    ["Seine", "777 km"], ["Loire", "1 006 km"], ["Rhin", "1 233 km"], ["Danube", "2 850 km"], ["Nil", "6 650 km"],
+  ], 45, ["Le plus court", "Le plus long"]),
+  ordre("Géographie", "Range ces pays du plus grand au plus petit (superficie).", [
+    ["Russie", "17,1 M km²"], ["Canada", "10 M km²"], ["Brésil", "8,5 M km²"], ["Australie", "7,7 M km²"], ["Inde", "3,3 M km²"],
+  ], 45, ["Le plus grand", "Le plus petit"]),
+  ordre("Géographie", "Range ces océans du plus grand au plus petit.", [
+    ["Pacifique", "≈ 165 M km²"], ["Atlantique", "≈ 106 M km²"], ["Indien", "≈ 70 M km²"], ["Austral", "≈ 20 M km²"], ["Arctique", "≈ 14 M km²"],
+  ], 45, ["Le plus grand", "Le plus petit"]),
+  ordre("Géographie", "Range ces villes françaises de la plus peuplée à la moins peuplée.", [
+    ["Paris", "≈ 2,1 M"], ["Marseille", "≈ 870 000"], ["Lyon", "≈ 520 000"], ["Bordeaux", "≈ 260 000"], ["Rennes", "≈ 225 000"],
+  ], 45, ["La plus peuplée", "La moins peuplée"]),
+  ordre("Géographie", "Range ces monuments du plus bas au plus haut.", [
+    ["Arc de Triomphe", "50 m"], ["Statue de la Liberté", "93 m"], ["Tour Montparnasse", "210 m"], ["Tour Eiffel", "330 m"], ["Burj Khalifa", "828 m"],
+  ], 45, ["Le plus bas", "Le plus haut"]),
+  ordre("Insolite", "Range ces piments du moins fort au plus fort (échelle de Scoville).", [
+    ["Poivron", "0"], ["Jalapeño", "≈ 5 000"], ["Piment de Cayenne", "≈ 40 000"], ["Habanero", "≈ 300 000"], ["Carolina Reaper", "≈ 1,6 million"],
+  ], 45, ["Le moins fort", "Le plus fort"]),
+
+  // ===== AUTRES THÈMES (naissances, sorties, éditions...) =====
+  ordre("Histoire", "Remets ces grandes périodes de l'Histoire dans l'ordre.", [
+    ["Préhistoire", "avant l'écriture"], ["Antiquité", "jusqu'en 476"], ["Moyen Âge", "476 – 1492"], ["Temps modernes", "1492 – 1789"], ["Époque contemporaine", "depuis 1789"],
+  ], 45, ["La plus ancienne", "La plus récente"]),
+  ordre("Histoire", "Range ces personnages historiques du plus ancien au plus récent (date de naissance).", [
+    ["Jules César", "100 av. J.-C."], ["Charlemagne", "742"], ["Léonard de Vinci", "1452"], ["Napoléon", "1769"], ["Marie Curie", "1867"],
+  ]),
+  ordre("Art", "Range ces artistes du plus ancien au plus récent (date de naissance).", [
+    ["Michel-Ange", "1475"], ["Rembrandt", "1606"], ["Claude Monet", "1840"], ["Pablo Picasso", "1881"], ["Andy Warhol", "1928"],
+  ]),
+  ordre("Histoire", "Remets ces inventions dans l'ordre.", [
+    ["Imprimerie de Gutenberg", "vers 1450"], ["Téléphone", "1876"], ["Premier vol des frères Wright", "1903"], ["Apple I", "1976"], ["World Wide Web", "1989"],
+  ]),
+  ordre("Littérature", "Remets ces romans dans l'ordre de parution.", [
+    ["Les Trois Mousquetaires", "1844"], ["Les Misérables", "1862"], ["Le Petit Prince", "1943"], ["Harry Potter à l'école des sorciers", "1997"], ["Hunger Games", "2008"],
+  ]),
+  ordre("Sport", "Remets ces villes organisatrices des Jeux olympiques d'été dans l'ordre.", [
+    ["Atlanta", "1996"], ["Sydney", "2000"], ["Athènes", "2004"], ["Pékin", "2008"], ["Londres", "2012"],
+  ]),
+  ordre("Sport", "Remets ces pays organisateurs de la Coupe du monde de football dans l'ordre.", [
+    ["Italie", "1990"], ["États-Unis", "1994"], ["France", "1998"], ["Corée du Sud et Japon", "2002"], ["Allemagne", "2006"],
+  ]),
+  ordre("Jeux vidéo", "Remets ces consoles dans l'ordre de sortie.", [
+    ["Atari 2600", "1977"], ["Game Boy", "1989"], ["PlayStation", "1994"], ["Wii", "2006"], ["Nintendo Switch", "2017"],
+  ]),
+  ordre("Jeux vidéo", "Remets ces jeux dans l'ordre de sortie.", [
+    ["Pac-Man", "1980"], ["Super Mario Bros.", "1985"], ["Sonic the Hedgehog", "1991"], ["Les Sims", "2000"], ["Minecraft", "2011"],
+  ]),
+  ordre("Musique", "Remets ces tubes dans l'ordre de sortie.", [
+    ["Bohemian Rhapsody", "1975"], ["Billie Jean", "1983"], ["Smells Like Teen Spirit", "1991"], ["Rolling in the Deep", "2010"], ["Blinding Lights", "2019"],
+  ]),
+  ordre("Musique", "Remets ces chansons françaises dans l'ordre de sortie.", [
+    ["La Vie en rose", "1947"], ["Ne me quitte pas", "1959"], ["Alors on danse", "2009"], ["Papaoutai", "2013"],
+  ]),
+];
+
+/* ==================================================================
+   PLUS OU MOINS : deux propositions, une seule bonne. Voir la fabrique plusmoins en haut.
+   ================================================================== */
+const plusmoinsListe = [
+  // --- Géographie ---
+  plusmoins("Géographie", "Quel pays compte le plus d'habitants ?", ["France", 68], ["Allemagne", 84], "millions d'habitants"),
+  plusmoins("Géographie", "Quel pays compte le plus d'habitants ?", ["Italie", 59], ["Espagne", 48], "millions d'habitants"),
+  plusmoins("Géographie", "Quel pays compte le plus d'habitants ?", ["Canada", 40], ["Australie", 26], "millions d'habitants"),
+  plusmoins("Géographie", "Quel pays est le plus grand ?", ["Algérie", 2381741], ["Mexique", 1964375], "km²"),
+  plusmoins("Géographie", "Quel pays est le plus grand ?", ["Australie", 7692024], ["Inde", 3287263], "km²"),
+  plusmoins("Géographie", "Quel pays est le plus grand ?", ["Italie", 301340], ["Royaume-Uni", 243610], "km²"),
+  plusmoins("Géographie", "Quelle île est la plus grande ?", ["Corse", 8680], ["Sardaigne", 24090], "km²"),
+  plusmoins("Géographie", "Quel fleuve est le plus long ?", ["Loire", 1006], ["Seine", 777], "km"),
+  plusmoins("Géographie", "Quel fleuve est le plus long ?", ["Danube", 2850], ["Rhin", 1233], "km"),
+  plusmoins("Géographie", "Quel fleuve est le plus long ?", ["Volga", 3530], ["Danube", 2850], "km"),
+  plusmoins("Géographie", "Quelle montagne est la plus haute ?", ["Mont Blanc", 4806], ["Cervin", 4478], "m"),
+  plusmoins("Géographie", "Quelle montagne est la plus haute ?", ["Everest", 8849], ["K2", 8611], "m"),
+  plusmoins("Géographie", "Quelle montagne est la plus haute ?", ["Aconcagua", 6961], ["Denali", 6190], "m"),
+  // --- Sciences et animaux ---
+  plusmoins("Sciences", "Quelle planète est la plus loin du Soleil ?", ["Uranus", 2871], ["Neptune", 4495], "millions de km"),
+  plusmoins("Sciences", "Quelle planète est la plus loin du Soleil ?", ["Jupiter", 778], ["Saturne", 1434], "millions de km"),
+  plusmoins("Sciences", "Qui a le plus d'os ?", ["Un adulte", 206], ["Un nouveau-né", 300], "os (environ)"),
+  plusmoins("Animaux", "Quel animal court le plus vite ?", ["Guépard", 110], ["Lièvre", 70], "km/h"),
+  plusmoins("Animaux", "Quel animal porte ses petits le plus longtemps ?", ["Girafe", 15], ["Éléphant", 22], "mois"),
+  // --- Sport ---
+  plusmoins("Sport", "Quelle équipe compte le plus de joueurs sur le terrain ?", ["Volley-ball", 6], ["Basket-ball", 5], "joueurs"),
+  plusmoins("Sport", "Quelle équipe compte le plus de joueurs sur le terrain ?", ["Rugby à XV", 15], ["Football", 11], "joueurs"),
+  plusmoins("Sport", "Qui a remporté le plus de Ballons d'or ?", ["Lionel Messi", 8], ["Cristiano Ronaldo", 5], "Ballons d'or"),
+  plusmoins("Sport", "Qui a remporté le plus de médailles d'or olympiques ?", ["Usain Bolt", 8], ["Michael Phelps", 23], "médailles d'or"),
+  // --- Culture ---
+  plusmoins("Cinéma", "Quel film a remporté le plus d'Oscars ?", ["Le Parrain", 3], ["Titanic", 11], "Oscars"),
+  plusmoins("Cinéma", "Quel film est sorti en premier ?", ["Titanic", 1997], ["Star Wars", 1977], "", true),
+  plusmoins("Cinéma", "Quel film est sorti en premier ?", ["Le Roi Lion", 1994], ["La Reine des neiges", 2013], "", true),
+  plusmoins("Cinéma", "Quel film est sorti en premier ?", ["Hunger Games", 2012], ["Harry Potter à l'école des sorciers", 2001], "", true),
+  plusmoins("Musique", "Quel instrument a le plus de cordes ?", ["Violon", 4], ["Guitare", 6], "cordes"),
+  plusmoins("Musique", "Quel album est sorti en premier ?", ["Random Access Memories", 2013], ["Thriller", 1982], "", true),
+  plusmoins("Technologie", "Qui est apparu en premier ?", ["Instagram", 2010], ["YouTube", 2005], "", true),
+  plusmoins("Jeux vidéo", "Quel jeu est sorti en premier ?", ["Minecraft", 2011], ["Super Mario Bros.", 1985], "", true),
+  plusmoins("Jeux vidéo", "Quel jeu est sorti en premier ?", ["Fortnite", 2017], ["Pokémon (premiers jeux)", 1996], "", true),
+  // --- Histoire et gastronomie ---
+  plusmoins("Histoire", "Quel monarque a régné le plus longtemps ?", ["Élisabeth II", 70], ["Louis XIV", 72], "ans de règne"),
+  plusmoins("Histoire", "Qui est né en premier ?", ["Napoléon", 1769], ["Mozart", 1756], "", true),
+  plusmoins("Histoire", "Qui est né en premier ?", ["Albert Einstein", 1879], ["Marie Curie", 1867], "", true),
+  plusmoins("Histoire", "Quel monument a été construit en premier ?", ["Empire State Building", 1931], ["Tour Eiffel", 1889], "", true),
+  plusmoins("Gastronomie", "Quel aliment est le plus calorique ?", ["Pomme", 52], ["Banane", 89], "kcal / 100 g"),
+  plusmoins("Gastronomie", "Quel aliment est le plus calorique ?", ["Avocat", 160], ["Banane", 89], "kcal / 100 g"),
+];
+
+/* ==================================================================
+   IMAGES QUI SE DÉVOILENT : une ligne par image (voir la fabrique devoile en haut).
+   Les photos vont dans le dossier public/images/
+   ================================================================== */
+const devoiles = [
+  devoile("Qui est cette personne ?", ["Francois Civil", "François Civil"], "images/FrancoisCivil.jpg"),
+  devoile("Qui est cette personne ?", ["Ben Affleck"], "images/BenAffleck"),
+  devoile("Qui est cette personne ?", ["Elizabeth Olsen"], "images/ElizabethOlsen.webp"),
+  devoile("Qui est cette personne ?", ["Jessica Alba"], "images/JessicaAlba.webp"),
+  devoile("Qui est cette personne ?", ["Liam Neeson"], "images/LiamNeeson.jpg"),
+  devoile("Qui est cette personne ?", ["Nicole Kidman"], "images/NicoleKidman.jpg"),
+  devoile("Qui est cette personne ?", ["Orlando Bloom"], "images/OrlandoBloom.jpg"),
+  devoile("Qui est cette personne ?", ["Willem Dafoe"], "images/WillemDafoe.jpg"),
+  devoile("Quelle est cette affiche de film ?", ["Avengers Doomsday"], "images/avengersdoomsday.jpg"),
+  devoile("Quelle est cette affiche de film ?", ["Gladiator"], "images/gladiator.jpg"),
+  devoile("Quelle est cette affiche de film ?", ["Je suis une légende", "Je suis une legende"], "images/Jesuisunelegende.jpg"),
+  devoile("Quelle est cette affiche de film ?", ["La belle et la bête", "La belle et la bete"], "images/Labelleetlabete.webp"),
+  devoile("Quelle est cette affiche de film ?", ["La haut", "La-haut", "Là-haut", "Là haut"], "images/lahaut.jpg"),
+  devoile("Quelle est cette affiche de film ?", ["Tenet"], "images/Tenet.jpg"),
+  devoile("Quelle est cette affiche de film ?", ["Dune"], "images/dune.jpg"),
+  devoile("Quelle est cette affiche de film ?", ["Drive"], "images/drive.jpg"),
+  devoile("Quelle est cette affiche de série ?", ["Black Mirror"], "images/Blackmirror.jpg"),
+  devoile("Quelle est cette affiche de série ?", ["Dark"], "images/Dark.jpg"),
+  devoile("Quelle est cette affiche de série ?", ["Dexter"], "images/Dexter.jpg"),
+  devoile("Quelle est cette affiche de série ?", ["From"], "images/From.jpg"),
+  devoile("Quelle est cette affiche de série ?", ["House of the dragon"], "images/Houseofthedragon.jpg"),
+  devoile("Quelle est cette affiche de série ?", ["La casa de papel"], "images/Lacasadepapel.jpg"),
+  devoile("Quelle est cette affiche de série ?", ["Power"], "images/Power.jpg"),
+  devoile("Quelle est cette affiche de série ?", ["The 100"], "images/The100.jpg"),
+  devoile("Quelle est cette affiche de série ?", ["The walking dead"], "images/Thewalkingdead.jpg"),
+
 ];
 
 /* ==================================================================
@@ -600,6 +1034,6 @@ const autres = [
 ];
 
 module.exports = [
-  ...culture, ...repliquesTexte, ...rebus,
-  ...blindTest, ...repliquesVideo, ...voixVideo, ...langues, ...tops, ...ordres, ...autres,
+  ...culture, ...repliquesTexte,
+  ...blindTest, ...repliquesVideo, ...voixVideo, ...langues, ...tops, ...ordres, ...plusmoinsListe, ...devoiles, ...autres,
 ];
