@@ -138,6 +138,10 @@ const board = (list, detail, final) => [...list].sort((a, b) => b.score - a.scor
   ${detail ? `<small class="${p.ok ? "good" : "bad"}">${p.ans ? (p.ok ? "✓ " : "✗ ") + esc(p.ans) + (p.rank ? ` (n°${p.rank})` : "") + (p.bonus ? ` · série +${p.bonus}` : "") + (p.note ? " · " + esc(p.note) : "") : "Pas de réponse"}</small>` : ""}
   ${final && p.best >= 2 ? `<small>🔥 Meilleure série : ${p.best}</small>` : ""}</span><b>${p.score}</b></div>`).join("");
 
+/* ---------- Extraits audio (blind test) ---------- */
+const son = new Audio();
+const stopSon = () => { son.pause(); son.removeAttribute("src"); delete son.dataset.q; };
+
 /* ---------- YouTube ---------- */
 function ytUrl(q, autoplay) {
   const p = new URLSearchParams({ playsinline: 1, rel: 0, modestbranding: 1, start: +q.start || 0 });
@@ -239,7 +243,9 @@ function render() {
   }
 
   let media = "";
-  if (q.yt && !revealing) {
+  if (q.audio) {
+    media = `<div class="card"><button id="ecoute">▶ Écouter l'extrait</button><p style="margin:10px 0 0;font-size:.85rem">Extraits fournis par Deezer.</p></div>`;
+  } else if (q.yt && !revealing) {
     media = `<div class="card"><button id="play">▶ Lancer l'extrait</button><p style="margin:10px 0 0">Si tu n'entends rien, appuie sur le bouton.</p><span id="ytbox"></span></div>`;
   } else if (q.yt && revealing && q.showVideo) {
     media = `<div class="card"><div class="video"><iframe src="${ytUrl(q, false)}" allow="encrypted-media; picture-in-picture" allowfullscreen></iframe></div></div>`;
@@ -290,6 +296,15 @@ function render() {
   });
   if ($("next")) $("next").onclick = () => socket.emit("next");
   if ($("stop")) $("stop").onclick = () => { if (confirm("Arrêter la partie et afficher le classement ?")) socket.emit("stop"); };
+  if ($("ecoute")) {
+    const rejoue = () => { son.currentTime = 0; son.play().catch(() => {}); };
+    $("ecoute").onclick = rejoue; // sert aussi si le navigateur bloque le lancement automatique
+    if (S.state === "question" && son.dataset.q !== q.audio) {
+      son.dataset.q = q.audio;
+      son.src = q.audio;
+      son.play().catch(() => {});
+    }
+  }
   if ($("play")) {
     const startAudio = () => {
       $("ytbox").innerHTML = "";
@@ -316,6 +331,7 @@ function updateCount() {
 
 socket.on("state", (s) => {
   const prev = S; S = s;
+  if (!s.q || !s.q.audio) stopSon(); // on coupe dès que la question en cours n'est plus un blind test
   if (s.players.some((p) => p.id === pid)) store.set("quiz.code", s.code);
   // Même question en cours : on ne touche pas à la zone de saisie, on met juste le compteur à jour.
   if (prev && prev.state === "question" && s.state === "question" && prev.idx === s.idx && $("cnt")) return updateCount();
