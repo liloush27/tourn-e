@@ -12,7 +12,6 @@
    Ensuite, dans une ligne ci-dessous, ajoute l'ID, puis le début et la fin
    de l'extrait EN SECONDES (1:05 = 65) :
 
-     blind("Rap FR", "Tchikita", "Jul", "ID_DE_LA_VIDEO", 45, 60),
      replique("Les Tontons flingueurs", "ID_DE_LA_VIDEO", 12, 20),
      voix("Omar Sy", "ID_DE_LA_VIDEO", 5, 12),
 
@@ -26,13 +25,6 @@
    ================================================================== */
 
 /* ---------- Fabriques (n'y touche pas) ---------- */
-const blind = (cat, titre, artiste, yt = "", start = 0, end = 20) => ({
-  cat: "Blind test · " + cat, media: true, q: "Écris le titre ET l'artiste",
-  yt, start, end, t: 20,
-  // Les deux sont obligatoires. Tu peux donner plusieurs écritures : ["Titre", "Autre écriture"]
-  all: [[].concat(titre), [].concat(artiste)],
-  a: [[].concat(artiste)[0] + " – " + [].concat(titre)[0]], // affiché à la révélation
-});
 const replique = (film, yt = "", start = 0, end = 10, alt = []) => ({
   cat: "Réplique de film", media: true, q: "De quel film (ou série) vient cette réplique ?",
   yt, start, end, a: [film, ...alt], t: 30,
@@ -485,75 +477,7 @@ const repliquesTexte = [
    BLIND TEST — titre et artiste déjà remplis, il ne manque que l'ID YouTube.
    Les joueurs gagnent le point en écrivant le titre OU l'artiste.
    ================================================================== */
-const blindTest = [
-  // --- Rap français ---
-  blind("Rap FR", "Tchikita", "Jul", "qmtWgkxMlRw", 45, 60),
-  blind("Rap FR", "Le monde ou rien", "PNL", "umF1kfVujhM", 45, 60),
-  blind("Rap FR", "Luna", "Moha la squale", "qJZy8zy0Uy0", 45, 60),
-  blind("Rap FR", "Au coeur du G", "Nekfeu", "PotEu-AboQ", 45, 60),
-  blind("Rap FR", "Basique", "Orelsan", "2bjk26RwjyU", 45, 60),
-  blind("Rap FR", "Trop beau", "Lomepal", "Bkm03KcnKHE", 45, 60),
-  blind("Rap FR", "Médicament", "Niska", "AhO3INtwFwA", 45, 60),
-  blind("Rap FR", "Tshirt croco", "Naps", "uTJjd5MhXaE", 45, 60),
-  blind("Rap FR", "Sur la lune", "Bigflo & Oli", "wv7yHnwQMPc", 45, 60),
-  blind("Rap FR", "Parfum cartier", "Jul", "Pl1d5YSEg2w", 45, 60),
-
-  // --- Rap US ---
-  blind("Rap US", "HUMBLE.", "Kendrick Lamar", "tvTRZJ-4EyI", 45, 60),
-  blind("Rap US", "Started from the bottom", "Drake", "RubBzkZzpUA", 45, 60),
-  blind("Rap US", "SICKO MODE", "Travis Scott", "6ONRf7h3Mdk", 45, 60),
-  blind("Rap US", "Better now", "Post Malone", "UYwF-jdcVjY", 45, 60),
-  blind("Rap US", "WAP", "Cardi B", "hsm4poTWjMs", 45, 60),
-  blind("Rap US", "Panini", "Lil Nas X", "bXcSLI58-h8", 45, 60),
-  blind("Rap US", "The Box", "Roddy Ricch", "UNZqm3dxd2w", 45, 60),
-  blind("Rap US", "Bad and Boujee", "Migos", "S-sJp1FfG7Q", 45, 60),
-  blind("Rap US", "Lucid Dreams", "Juice WRLD", "mzB1VGEGcSU", 45, 60),
-  blind("Rap US", "Superman", "Eminem", "lPlePBCS6Ic", 45, 60),
-
-  // --- Chanson française ---
-  blind("Chanson française", "La Vie en rose", "Édith Piaf", "-0KvBnIvTFs", 45, 60),
-  blind("Chanson française", "Ne me quitte pas", "Jacques Brel", "oR_SZR_tmxM", 45, 60),
-  blind("Chanson française", "La Bohème", "Charles Aznavour", "fVfnEyLOkrM", 45, 60),
-  blind("Chanson française", "Les Champs-Élysées", "Joe Dassin", "1JhYYUWOBBs", 45, 60),
-  blind("Chanson française", "Alexandrie Alexandra", "Claude François", "ZRaOzXS1slI", 45, 60),
-  blind("Chanson française", "Les lacs du Connemara", "Michel Sardou", "bpEmjxobvbY", 45, 60),
-  blind("Chanson française", "Je l'aime à mourir", "Francis Cabrel", "MzvlalfN0Es", 45, 60),
-  blind("Chanson française", "Quand la musique est bonne", "Jean-Jacques Goldman", "boDeijWuOY", 45, 60),
-  blind("Chanson française", "Mistral gagnant", "Renaud", "_YqzuE-5RE8", 45, 60),
-  blind("Chanson française", "L'Aventurier", "Indochine", "M7X6oYg6iro", 45, 60),
-  blind("Chanson française", "Désenchantée", "Mylène Farmer", "lzGmpqN9zZc", 45, 60),
-  blind("Chanson française", "Paroles, paroles", "Dalida", "LYAvhujK4nA", 45, 60),
-  blind("Chanson française", "Foule sentimentale", "Alain Souchon", "5IRPgzPZQl8", 45, 60),
-  blind("Chanson française", "Que je t'aime", "Johnny Hallyday", "V_o05vQEpQE", 45, 60),
-  blind("Chanson française", "L'enfer", "Stromae", "DO8NSL5Wyeg", 45, 60),
-  blind("Chanson française", "Dernière danse", "Indila", "K5KAc5CoCuk", 45, 60),
-  blind("Chanson française", "Je veux", "Zaz", "0TFNGRYMz1U", 45, 60),
-  blind("Chanson française", "Flou", "Angèle", "D6Wi3SmmnAE", 45, 60),
-  blind("Chanson française", "Tombé sous le charme", "Christophe Maé", "yRGiYUEFFww", 45, 60),
-  blind("Chanson française", "Avenir", "Louane", "niyGWxVE-e4", 45, 60),
-
-  // --- International ---
-  blind("International", "Smooth Criminal", "Michael Jackson", "h_D3VFfhvs4", 45, 60),
-  blind("International", "Bohemian Rhapsody", "Queen", "fJ9rUzIMcZQ", 45, 60),
-  blind("International", "Dancing Queen", "ABBA", "xFrGuyw1V8s", 45, 60),
-  blind("International", "Smells Like Teen Spirit", "Nirvana", "hTWKbfoikeg", 45, 60),
-  blind("International", "I Wanna Dance with Somebody", "Whitney Houston", "eH3giaIzONA", 45, 60),
-  blind("International", "Baby One More Time", "Britney Spears", "C-u5WLJ9Yk4", 45, 60),
-  blind("International", "Complicated", "Avril Lavigne", "5NPBIwQyPWE", 45, 60),
-  blind("International", "Single Ladies", "Beyoncé", "4m1EFMoRFvY", 45, 60),
-  blind("International", "Umbrella", "Rihanna", "CvBfHwUxHIk", 45, 60),
-  blind("International", "Rolling in the Deep", "Adele", "rYEDA3JcQqw", 45, 60),
-  blind("International", "Photograph", "Ed Sheeran", "nSDgHBxUbVQ", 45, 60),
-  blind("International", "Blinding Lights", "The Weeknd", "4NRXx6U8ABQ", 45, 60),
-  blind("International", "Don't Start Now", "Dua Lipa", "oygrmJFKYZY", 45, 60),
-  blind("International", "bad guy", "Billie Eilish", "DyDfgMOUjCI", 45, 60),
-  blind("International", "As It Was", "Harry Styles", "H5v3kku4y6Q", 45, 60),
-  blind("International", "Come get it bae", "Pharrell Williams", "UfGMj10wOzg", 45, 60),
-  blind("International", "Risk it all", "Bruno Mars", "lY5V4hSLWY8", 45, 60),
-  blind("International", "Get Lucky", "Daft Punk", "5NV6Rdv1a3I", 45, 60),
-  blind("International", "Wonderwall", "Oasis", "6hzrDeceEKc", 45, 60),
-  blind("International", "Livin' on a Prayer", "Bon Jovi", "lDK9QqIzhwk", 45, 60),
-];
+// Le blind test est maintenant dans blindtest.js (playlists Deezer).
 
 /* ==================================================================
    RÉPLIQUES DE FILM EN VIDÉO — le titre est déjà là, ajoute l'extrait.
@@ -1035,5 +959,5 @@ const autres = [
 
 module.exports = [
   ...culture, ...repliquesTexte,
-  ...blindTest, ...repliquesVideo, ...voixVideo, ...langues, ...tops, ...ordres, ...plusmoinsListe, ...devoiles, ...autres,
+  ...repliquesVideo, ...voixVideo, ...langues, ...tops, ...ordres, ...plusmoinsListe, ...devoiles, ...autres,
 ];
