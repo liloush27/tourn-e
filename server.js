@@ -4,6 +4,7 @@ const express = require("express");
 const http = require("http");
 const { Server } = require("socket.io");
 const ALL_QUESTIONS = require("./questions");
+const blindtest = require("./blindtest");
 
 const app = express();
 const server = http.createServer(app);
@@ -15,6 +16,21 @@ const ROUNDS = 10; // nombre de questions par défaut (l'hôte peut le changer d
 // Une question blur:true (image qui se dévoile) n'est jouée que si son image est renseignée.
 const USABLE = ALL_QUESTIONS.filter((q) => (!q.media || q.yt) && (!q.blur || q.img));
 const rooms = {};
+
+// Adresse de l'extrait de la question en cours (ne révèle ni le titre ni l'artiste)
+app.get("/extrait/:code/:idx", async (req, res) => {
+  const r = rooms[req.params.code];
+  const q = r && String(r.i) === req.params.idx && r.qs[r.i];
+  if (!q || !q.deezerId) return res.sendStatus(404);
+  try {
+    const url = await blindtest.extrait(q.deezerId);
+    if (!url) return res.sendStatus(404);
+    res.set("Cache-Control", "no-store").redirect(url);
+  } catch (e) {
+    console.log("Blind test : extrait indisponible (" + e.message + ")");
+    res.sendStatus(502);
+  }
+});
 
 // ----- Catégories : « Blind test · Rap FR » et « Blind test · Rap US » comptent comme un seul groupe « Blind test » -----
 const groupOf = (q) => q.cat.split(" · ")[0];
@@ -31,6 +47,9 @@ const streakBonus = (n) => Math.min(Math.max(n - 1, 0), 4) * 50;
 
 // ----- « Remets dans l'ordre » : chaque élément bien placé rapporte 100 points ; tout juste = 500 à 1000 points -----
 const ORDER_POINTS = 100;
+
+// ----- Blind test : [points de base, bonus de rapidité maximum] -----
+const BLIND_POINTS = { artiste: [200, 100], titre: [400, 200], deux: [900, 600] };
 
 // ----- « Plus ou moins » : une chance sur deux de deviner, donc des points plus bas (300 à 600) -----
 const PM_BASE = 300;
@@ -151,7 +170,7 @@ function view(r) {
       ...(r.state === "reveal" ? { ans: p.answered ? (q && q.order ? orderText(r, q, p.value) : q && q.pm ? ((pmSides(r, q)[+p.value] || {}).name || "") : String(p.value)) : "", ok: !!p.perfect, rank: p.rank || 0, bonus: p.bonus || 0, note: p.note || "" } : {}),
     })),
     q: q && r.state !== "lobby" && r.state !== "end"
-      ? { cat: q.cat, q: q.q, img: q.img, yt: q.yt, start: q.start, end: q.end, showVideo: q.showVideo !== false, top: !!q.top, blur: !!q.blur, dir: q.order ? (q.dir || DEFAULT_DIR) : null, choices: q.pm ? pmSides(r, q).map((x) => x.name) : null, items: q.order && r.shuf ? r.shuf.map((orig, k) => ({ id: k, label: q.order[orig][0] })) : null }
+      ? { cat: q.cat, q: q.deezerId ? "Titre et/ou artiste ? Les deux rapportent bien plus !" : q.q, img: q.img, audio: q.deezerId ? `/extrait/${r.code}/${r.i}` : null, yt: q.yt, start: q.start, end: q.end, showVideo: q.showVideo !== false, top: !!q.top, blur: !!q.blur, dir: q.order ? (q.dir || DEFAULT_DIR) : null, choices: q.pm ? pmSides(r, q).map((x) => x.name) : null, items: q.order && r.shuf ? r.shuf.map((orig, k) => ({ id: k, label: q.order[orig][0] })) : null }
       : null,
     remaining: r.state === "question" ? Math.max(0, r.endsAt - Date.now()) : 0,
     limit: q ? (q.t || 20) * 1000 : 0,
@@ -202,6 +221,15 @@ function reveal(r) {
       }
     } else if (q.pm) {
       if (p.answered && String(p.value) === String(pmGood(r, q))) base = PM_BASE + Math.round((PM_BASE * left) / limit);
+    } else if (q.deezerId) {
+      const n = norm((p.answered && p.value) || "");
+      const [titre, artiste] = q.all.map((groupe) => groupe.some((x) => has(n, norm(x))));
+      const pts = (cle) => BLIND_POINTS[cle][0] + Math.round((BLIND_POINTS[cle][1] * left) / limit);
+      if (titre && artiste) base = pts("deux"); // compte pour la série
+      else if (titre || artiste) { // un seul des deux : des points, mais pas de série
+        partial = pts(titre ? "titre" : "artiste");
+        p.note = titre ? "titre seul" : "artiste seul";
+      }
     } else if (p.answered && isCorrect(q, p.value)) {
       base = 500 + Math.round((500 * left) / limit);
     }
@@ -354,4 +382,12 @@ io.on("connection", (socket) => {
 });
 
 const PORT = process.env.PORT || 3000;
-server.listen(PORT, () => console.log("Jeu en ligne sur le port " + PORT));
+// On charge les playlists avant d'ouvrir le jeu
+blindtest.charger().then((morceaux) => {
+  if (morceaux.length) {
+    USABLE.push(...morceaux);
+    GROUPS.push({ name: "Blind test", count: morceaux.length });
+  }
+  console.log("Blind test : " + morceaux.length + " morceaux chargés");
+  server.listen(PORT, () => console.log("Jeu en ligne sur le port " + PORT));
+});
